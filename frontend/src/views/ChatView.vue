@@ -133,16 +133,74 @@
 
         <!-- 输入区域 -->
         <div class="input-area">
-          <el-input
-            v-model="inputMessage"
-            type="textarea"
-            :rows="3"
-            placeholder="输入您的问题..."
-            @keydown.enter.exact.prevent="handleSendMessage"
-            @keydown.enter.shift.exact="inputMessage += '\n'"
-          />
+          <!-- 附件预览 -->
+          <div v-if="attachments.length > 0" class="attachments-preview">
+            <div
+              v-for="attachment in attachments"
+              :key="attachment.id"
+              class="attachment-item"
+            >
+              <div v-if="attachment.type === 'image' || attachment.type === 'screenshot'" class="attachment-image">
+                <img v-if="attachment.preview" :src="attachment.preview" :alt="attachment.name" />
+                <el-icon v-else><Picture /></el-icon>
+              </div>
+              <div v-else class="attachment-file">
+                <el-icon><Document /></el-icon>
+              </div>
+              <div class="attachment-info">
+                <div class="attachment-name">{{ attachment.name }}</div>
+                <div class="attachment-size">{{ formatAttachmentSize(attachment.size) }}</div>
+              </div>
+              <el-button
+                :icon="Close"
+                text
+                type="danger"
+                size="small"
+                @click="handleRemoveAttachment(attachment.id)"
+              />
+            </div>
+          </div>
+
+          <div style="position: relative;">
+            <el-input
+              ref="inputRef"
+              v-model="inputMessage"
+              type="textarea"
+              :rows="3"
+              placeholder="输入您的问题，输入 @ 可引用文件，Ctrl+V 粘贴图片..."
+              @keydown.enter.exact.prevent="handleSendMessage"
+              @keydown.enter.shift.exact="inputMessage += '\n'"
+              @input="handleInputChange"
+              @blur="handleInputBlur"
+              @paste="handlePaste"
+            />
+            
+            <!-- @ 提及下拉菜单 -->
+            <div v-if="mentionDropdownVisible && matchedFiles.length > 0" class="mention-dropdown">
+              <div class="mention-header">引用文件</div>
+              <div
+                v-for="file in matchedFiles"
+                :key="file.id"
+                class="mention-item"
+                @click="handleSelectMentionFile(file)"
+              >
+                <el-icon><Document /></el-icon>
+                <span class="mention-filename">{{ file.filename }}</span>
+                <span class="mention-path">{{ file.filepath }}</span>
+              </div>
+            </div>
+          </div>
+          
           <div class="input-actions">
-            <span class="input-hint">按 Enter 发送，Shift+Enter 换行</span>
+            <div class="action-buttons">
+              <el-button
+                :icon="Paperclip"
+                text
+                @click="handleAttachmentClick"
+                title="上传附件"
+              />
+              <span class="input-hint">按 Enter 发送，Shift+Enter 换行，@ 引用文件</span>
+            </div>
             <el-button
               type="primary"
               :icon="Position"
@@ -153,6 +211,15 @@
               发送
             </el-button>
           </div>
+
+          <!-- 隐藏的文件输入 -->
+          <input
+            ref="fileInputRef"
+            type="file"
+            multiple
+            style="display: none"
+            @change="handleFileSelect"
+          />
         </div>
       </div>
 
@@ -167,16 +234,53 @@
           </div>
         </div>
         <div class="empty-input">
+          <!-- 附件预览 -->
+          <div v-if="attachments.length > 0" class="attachments-preview">
+            <div
+              v-for="attachment in attachments"
+              :key="attachment.id"
+              class="attachment-item"
+            >
+              <div v-if="attachment.type === 'image' || attachment.type === 'screenshot'" class="attachment-image">
+                <img v-if="attachment.preview" :src="attachment.preview" :alt="attachment.name" />
+                <el-icon v-else><Picture /></el-icon>
+              </div>
+              <div v-else class="attachment-file">
+                <el-icon><Document /></el-icon>
+              </div>
+              <div class="attachment-info">
+                <div class="attachment-name">{{ attachment.name }}</div>
+                <div class="attachment-size">{{ formatAttachmentSize(attachment.size) }}</div>
+              </div>
+              <el-button
+                :icon="Close"
+                text
+                type="danger"
+                size="small"
+                @click="handleRemoveAttachment(attachment.id)"
+              />
+            </div>
+          </div>
+
           <el-input
             v-model="inputMessage"
             type="textarea"
             :rows="3"
-            placeholder="开始输入，欢迎与我交流...（Alt+回车换行）"
+            placeholder="输入您的问题，输入 @ 可引用文件，Ctrl+V 粘贴图片..."
             @keydown.enter.exact.prevent="handleSendMessage"
             @keydown.enter.shift.exact="inputMessage += '\n'"
+            @paste="handlePaste"
           />
           <div class="input-actions">
-            <span class="input-hint">按 Enter 发送，Shift+Enter 换行</span>
+            <div class="action-buttons">
+              <el-button
+                :icon="Paperclip"
+                text
+                @click="handleAttachmentClick"
+                title="上传附件"
+              />
+              <span class="input-hint">按 Enter 发送，Shift+Enter 换行，@ 引用文件</span>
+            </div>
             <el-button
               type="primary"
               :icon="Position"
@@ -187,6 +291,15 @@
               发送
             </el-button>
           </div>
+
+          <!-- 隐藏的文件输入 -->
+          <input
+            ref="fileInputRef"
+            type="file"
+            multiple
+            style="display: none"
+            @change="handleFileSelect"
+          />
         </div>
       </div>
     </div>
@@ -197,11 +310,14 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Plus, Delete, Position, Loading, Download, Document, Picture, Files, ChatLineRound, FolderOpened } from '@element-plus/icons-vue'
+import { Plus, Delete, Position, Loading, Download, Document, Picture, Files, ChatLineRound, FolderOpened, Paperclip, Close } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { renderMarkdown } from '@/utils/markdown'
 import { formatDate, formatFileSize, getFileIcon } from '@/utils/format'
+import { getAllUserFiles, getMatchedFiles, detectMentionAtCursor, insertMentionAtCursor, type ParsedMessage } from '@/services/mention'
+import { createAttachment, formatAttachmentSize, type MessageAttachment } from '@/services/attachment'
+import type { UserFile } from '@/services/dataManagement'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -209,11 +325,26 @@ const chatStore = useChatStore()
 
 const inputMessage = ref('')
 const messagesContainer = ref<HTMLDivElement>()
+const inputRef = ref<any>(null)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+
+// @ 提及相关状态
+const allFiles = ref<UserFile[]>([])
+const mentionDropdownVisible = ref(false)
+const mentionDropdownPosition = ref({ top: 0, left: 0 })
+const matchedFiles = ref<UserFile[]>([])
+const mentionStartPos = ref(-1)
+
+// 附件相关状态
+const attachments = ref<MessageAttachment[]>([])
+const uploadingAttachments = ref(false)
 
 const currentConversation = computed(() => chatStore.currentConversation)
 
 onMounted(async () => {
   await chatStore.fetchConversations()
+  // 加载所有用户文件
+  allFiles.value = await getAllUserFiles()
 })
 
 const handleNewConversation = async () => {
@@ -244,6 +375,126 @@ const handleDeleteConversation = async (id: number) => {
   }
 }
 
+const handleInputChange = () => {
+  if (!inputRef.value) return
+
+  const textarea = inputRef.value.$refs.textarea
+  const cursorPosition = textarea?.selectionStart || inputMessage.value.length
+
+  const mention = detectMentionAtCursor(inputMessage.value, cursorPosition)
+
+  if (mention.isActive && mention.prefix.length > 0) {
+    // 显示提及下拉菜单
+    matchedFiles.value = getMatchedFiles(allFiles.value, mention.prefix)
+    mentionStartPos.value = mention.startPosition
+
+    // 计算下拉菜单位置
+    if (textarea) {
+      const rect = textarea.getBoundingClientRect()
+      mentionDropdownPosition.value = {
+        top: rect.top - 200,
+        left: rect.left
+      }
+      mentionDropdownVisible.value = true
+    }
+  } else {
+    mentionDropdownVisible.value = false
+  }
+}
+
+const handleSelectMentionFile = (file: UserFile) => {
+  const mention = detectMentionAtCursor(inputMessage.value, inputRef.value?.$refs.textarea?.selectionStart || inputMessage.value.length)
+  
+  if (mention.isActive) {
+    const { newText, newCursorPosition } = insertMentionAtCursor(
+      inputMessage.value,
+      inputRef.value?.$refs.textarea?.selectionStart || inputMessage.value.length,
+      file.filename,
+      mention.startPosition
+    )
+    inputMessage.value = newText
+    mentionDropdownVisible.value = false
+
+    // 恢复光标位置
+    nextTick(() => {
+      if (inputRef.value?.$refs.textarea) {
+        inputRef.value.$refs.textarea.selectionStart = newCursorPosition
+        inputRef.value.$refs.textarea.selectionEnd = newCursorPosition
+        inputRef.value.$refs.textarea.focus()
+      }
+    })
+  }
+}
+
+const handleInputBlur = () => {
+  // 延迟隐藏，避免点击下拉菜单时被关闭
+  setTimeout(() => {
+    mentionDropdownVisible.value = false
+  }, 100)
+}
+
+const handlePaste = async (event: ClipboardEvent) => {
+  try {
+    const items = event.clipboardData?.items
+    if (!items) return
+
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        // 粘贴的是图片
+        const file = item.getAsFile()
+        if (file) {
+          const attachment = await createAttachment(file, 'screenshot')
+          attachments.value.push(attachment)
+          ElMessage.success('已添加粘贴的图片')
+          event.preventDefault()
+          break // 只处理第一张图片
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Paste error:', error)
+    ElMessage.warning('粘贴图片失败，请尝试使用上传按钮')
+  }
+}
+
+const handleAttachmentClick = () => {
+  fileInputRef.value?.click()
+}
+
+const handleFileSelect = async (event: Event) => {
+  try {
+    const target = event.target as HTMLInputElement
+    const files = target.files
+
+    if (!files || files.length === 0) return
+
+    for (const file of files) {
+      const type = file.type.startsWith('image/') ? 'image' : 'file'
+      const attachment = await createAttachment(file, type)
+      attachments.value.push(attachment)
+    }
+    
+    ElMessage.success(`已添加 ${files.length} 个附件`)
+
+    // 重置 input
+    target.value = ''
+  } catch (error) {
+    console.error('File select error:', error)
+    ElMessage.error('添加附件失败')
+  }
+}
+
+const handleRemoveAttachment = (id: string) => {
+  const index = attachments.value.findIndex(a => a.id === id)
+  if (index > -1) {
+    const attachment = attachments.value[index]
+    if (attachment.preview) {
+      URL.revokeObjectURL(attachment.preview)
+    }
+    attachments.value.splice(index, 1)
+  }
+}
+
 const handleSendMessage = async () => {
   if (!inputMessage.value.trim() || chatStore.sending) return
 
@@ -251,11 +502,39 @@ const handleSendMessage = async () => {
   inputMessage.value = ''
 
   try {
-    await chatStore.sendMessage(message, currentConversation.value?.id)
+    let attachmentIds: number[] = []
+    
+    // 上传附件
+    if (attachments.value.length > 0) {
+      uploadingAttachments.value = true
+      try {
+        const { uploadAttachments } = await import('@/services/attachment')
+        const uploadedFiles = await uploadAttachments(attachments.value)
+        attachmentIds = uploadedFiles.map(f => f.id)
+      } catch (error) {
+        console.error('Upload attachments error:', error)
+        ElMessage.error('附件上传失败')
+      } finally {
+        uploadingAttachments.value = false
+      }
+    }
+    
+    // 发送消息
+    await chatStore.sendMessage(message, currentConversation.value?.id, attachmentIds)
+    
+    // 清空附件
+    attachments.value.forEach(a => {
+      if (a.preview) {
+        URL.revokeObjectURL(a.preview)
+      }
+    })
+    attachments.value = []
+
     await nextTick()
     scrollToBottom()
   } catch (error) {
     console.error('Send message error:', error)
+    ElMessage.error('发送消息失败')
   }
 }
 
@@ -550,15 +829,112 @@ const scrollToBottom = () => {
     border-top: 1px solid #e0e0e0;
     background: white;
 
+    .attachments-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+
+      .attachment-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: #f8f9fb;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+        max-width: 300px;
+
+        &:hover {
+          background: #f0f2f5;
+          border-color: #667eea;
+          box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1);
+        }
+
+        .attachment-image,
+        .attachment-file {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 44px;
+          height: 44px;
+          background: #667eea;
+          border-radius: 6px;
+          flex-shrink: 0;
+
+          img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 6px;
+          }
+
+          :deep(.el-icon) {
+            font-size: 24px;
+            color: white;
+          }
+        }
+
+        .attachment-info {
+          flex: 1;
+          min-width: 0;
+
+          .attachment-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f2937;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-bottom: 4px;
+          }
+
+          .attachment-size {
+            font-size: 12px;
+            color: #6b7280;
+          }
+        }
+
+        :deep(.el-button) {
+          transition: all 0.2s ease;
+          color: #9ca3af;
+          
+          &:hover {
+            color: #ef4444;
+          }
+        }
+      }
+    }
+
     .input-actions {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-top: 12px;
+      gap: 12px;
 
-      .input-hint {
-        font-size: 12px;
-        color: #999;
+      .action-buttons {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+
+        :deep(.el-button.is-text) {
+          padding: 8px;
+          font-size: 20px;
+          color: #667eea;
+          
+          &:hover {
+            background-color: transparent;
+            color: #764ba2;
+          }
+        }
+
+        .input-hint {
+          font-size: 12px;
+          color: #999;
+        }
       }
     }
   }
@@ -607,11 +983,89 @@ const scrollToBottom = () => {
     border-radius: 14px;
     padding: 16px;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    position: relative;
 
     :deep(textarea) {
       border: none;
       box-shadow: none;
       resize: none;
+    }
+
+    .attachments-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+
+      .attachment-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: #f8f9fb;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+        max-width: 300px;
+
+        &:hover {
+          background: #f0f2f5;
+          border-color: #667eea;
+          box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1);
+        }
+
+        .attachment-image, .attachment-file {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 44px;
+          height: 44px;
+          background: #667eea;
+          border-radius: 6px;
+          flex-shrink: 0;
+
+          img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 6px;
+          }
+
+          :deep(.el-icon) {
+            font-size: 24px;
+            color: white;
+          }
+        }
+
+        .attachment-info {
+          flex: 1;
+          min-width: 0;
+          
+          .attachment-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f2937;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-bottom: 4px;
+          }
+
+          .attachment-size {
+            font-size: 12px;
+            color: #6b7280;
+          }
+        }
+
+        :deep(.el-button) {
+          transition: all 0.2s ease;
+          color: #9ca3af;
+          
+          &:hover {
+            color: #ef4444;
+          }
+        }
+      }
     }
 
     .input-actions {
@@ -621,10 +1075,81 @@ const scrollToBottom = () => {
       gap: 12px;
       margin-top: 10px;
 
-      .input-hint {
-        font-size: 12px;
-        color: #9ca3af;
+      .action-buttons {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+
+        :deep(.el-button.is-text) {
+          padding: 8px;
+          font-size: 20px;
+          color: #667eea;
+          
+          &:hover {
+            background-color: transparent;
+            color: #764ba2;
+          }
+        }
+
+        .input-hint {
+          font-size: 12px;
+          color: #9ca3af;
+        }
       }
+    }
+  }
+}
+
+.mention-dropdown {
+  position: absolute;
+  bottom: -200px;
+  left: 0;
+  width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+
+  .mention-header {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #999;
+    border-bottom: 1px solid #eee;
+    font-weight: 500;
+  }
+
+  .mention-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+
+    &:hover {
+      background: #f5f5f5;
+    }
+
+    .mention-filename {
+      flex: 0 0 auto;
+      font-weight: 500;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mention-path {
+      flex: 1;
+      font-size: 12px;
+      color: #999;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }

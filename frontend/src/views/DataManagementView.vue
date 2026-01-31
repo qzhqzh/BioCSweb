@@ -4,6 +4,10 @@
       <template #header>
         <div class="card-header">
           <span>数据管理</span>
+          <el-button class="back-btn" @click="handleBackToChat">
+            <el-icon style="margin-right: 4px;"><ArrowLeft /></el-icon>
+            返回 Chat
+          </el-button>
         </div>
       </template>
 
@@ -356,7 +360,7 @@
 </template>
 
 <script setup lang="ts">
-import { Upload, FolderAdd, Refresh, Folder, Document, Delete, DocumentAdd, ChatLineRound, Picture } from '@element-plus/icons-vue'
+import { Upload, FolderAdd, Refresh, Folder, Document, Delete, DocumentAdd, ChatLineRound, Picture, ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useDataManagement } from './DataManagementView'
 
@@ -388,6 +392,7 @@ const {
   executionTreeRef,
   storageColor,
   handleTabChange,
+  handleBackToChat,
   handleSelectConversation,
   handleNodeClick,
   handleTreeAreaClick,

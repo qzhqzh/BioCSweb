@@ -11,10 +11,25 @@ class ResultFileSerializer(serializers.ModelSerializer):
 class MessageSerializer(serializers.ModelSerializer):
     """消息序列化器"""
     result_files = ResultFileSerializer(many=True, read_only=True)
+    attachments = serializers.SerializerMethodField()
     
     class Meta:
         model = Message
-        fields = ('id', 'role', 'content', 'result_files', 'created_at')
+        fields = ('id', 'role', 'content', 'result_files', 'attachments', 'created_at')
+    
+    def get_attachments(self, obj):
+        """获取消息附件"""
+        attachments = obj.attachments.all()
+        return [
+            {
+                'id': att.id,
+                'name': att.filename,
+                'size': att.file_size,
+                'path': att.filepath,
+                'file_type': att.file_type
+            }
+            for att in attachments
+        ]
 
 class ConversationSerializer(serializers.ModelSerializer):
     """对话序列化器"""
@@ -52,6 +67,11 @@ class SendMessageSerializer(serializers.Serializer):
     """发送消息序列化器"""
     question = serializers.CharField(required=True)
     conversation_id = serializers.IntegerField(required=False)
+    attachment_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        required=False,
+        default=[]
+    )
 
 class APIConfigurationSerializer(serializers.ModelSerializer):
     """API配置序列化器"""

@@ -1,9 +1,10 @@
 from django.db import models
 from django.conf import settings
 import os
+from core.models import BaseModel
 
 
-class UserDirectory(models.Model):
+class UserDirectory(BaseModel):
     """用户目录模型"""
     DIR_TYPE_UPLOAD = 'upload'
     DIR_TYPE_EXECUTION = 'execution'
@@ -17,20 +18,18 @@ class UserDirectory(models.Model):
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='children')
     path = models.CharField(max_length=1024, verbose_name='相对路径')
     source_type = models.CharField(max_length=20, choices=DIR_TYPE_CHOICES, default=DIR_TYPE_UPLOAD, verbose_name='目录来源')
-    is_deleted = models.BooleanField(default=False, verbose_name='是否已删除')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False, verbose_name='是否已删除', help_text='软删除标记')
 
     class Meta:
         db_table = 'user_directories'
         unique_together = ['user', 'path', 'source_type']
-        ordering = ['path']
+        ordering = ['-created_at']
 
     def __str__(self):
         return f"{self.user.username}/{self.path}"
 
 
-class UserFile(models.Model):
+class UserFile(BaseModel):
     """用户文件模型"""
     FILE_TYPE_UPLOAD = 'upload'
     FILE_TYPE_EXECUTION = 'execution'
@@ -46,9 +45,7 @@ class UserFile(models.Model):
     file_size = models.BigIntegerField(default=0, verbose_name='文件大小(字节)')
     file_type = models.CharField(max_length=100, blank=True, verbose_name='文件类型')
     source_type = models.CharField(max_length=20, choices=FILE_TYPE_CHOICES, default=FILE_TYPE_UPLOAD, verbose_name='文件来源')
-    is_deleted = models.BooleanField(default=False, verbose_name='是否已删除')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False, verbose_name='是否已删除', help_text='软删除标记')
 
     class Meta:
         db_table = 'user_files'
@@ -77,15 +74,13 @@ class UserFile(models.Model):
         return os.path.join(user_workspace, self.filepath)
 
 
-class ExecutionSpace(models.Model):
+class ExecutionSpace(BaseModel):
     """用户执行空间配置"""
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='execution_space')
     workspace_path = models.CharField(max_length=1024, verbose_name='工作空间路径', help_text='用户的执行目录路径')
     max_storage = models.BigIntegerField(default=1073741824, verbose_name='最大存储空间(字节)', help_text='默认1GB')
     used_storage = models.BigIntegerField(default=0, verbose_name='已使用存储(字节)')
     is_active = models.BooleanField(default=True, verbose_name='是否启用')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'execution_spaces'

@@ -1,0 +1,125 @@
+import { dataManagementApi, type UserFile } from './dataManagement'
+
+/**
+ * 获取所有用户文件（包括上传和执行目录的文件）
+ */
+export async function getAllUserFiles(): Promise<UserFile[]> {
+  try {
+    // 获取上传目录文件
+    const uploadResponse = await dataManagementApi.getFilesWithParams({ 
+      source_type: 'upload' 
+    })
+    const uploadFiles = Array.isArray(uploadResponse.data) ? uploadResponse.data : []
+
+    // 获取执行目录文件
+    const executionResponse = await dataManagementApi.getExecutionFiles()
+    const executionFiles = Array.isArray(executionResponse.data) ? executionResponse.data : []
+
+    return [...uploadFiles, ...executionFiles]
+  } catch (error) {
+    console.error('Failed to fetch user files:', error)
+    return []
+  }
+}
+
+/**
+ * 根据前缀获取匹配的文件列表（最多5个）
+ */
+export function getMatchedFiles(files: UserFile[], prefix: string, limit: number = 5): UserFile[] {
+  if (!prefix.trim()) {
+    return files.slice(0, limit)
+  }
+
+  const lowerPrefix = prefix.toLowerCase()
+  return files
+    .filter(file => file.filename.toLowerCase().startsWith(lowerPrefix))
+    .slice(0, limit)
+}
+
+/**
+ * 解析消息中的 @ 提及，返回包含文件路径的对象
+ */
+export interface ParsedMessage {
+  displayText: string  // 显示在消息框中的文本（包含文件名）
+  actualText: string   // 实际发送到服务器的文本（包含文件路径）
+  mentionedFiles: Array<{ filename: string; filepath: string }>
+}
+
+export function parseMessageWithMentions(message: string, files: UserFile[]): ParsedMessage {
+  const mentionRegex = /@(\S+)/g
+  const mentionedFiles: Array<{ filename: string; filepath: string }> = []
+  let actualText = message
+
+  let match
+  while ((match = mentionRegex.exec(message)) !== null) {
+    const mentionedFilename = match[1]
+    const file = files.find(f => f.filename === mentionedFilename)
+    
+    if (file) {
+      mentionedFiles.push({
+        filename: file.filename,
+        filepath: file.filepath
+      })
+      // 替换为相对路径或特殊标记，这样后端可以识别
+      actualText = actualText.replace(
+        match[0],
+        `@[${file.filename}](filepath:${file.filepath})`
+      )
+    }
+  }
+
+  return {
+    displayText: message,
+    actualText,
+    mentionedFiles
+  }
+}
+
+/**
+ * 检测输入框当前位置是否在 @ 提及
+ */
+export function detectMentionAtCursor(
+  text: string,
+  cursorPosition: number
+): { isActive: boolean; prefix: string; startPosition: number } {
+  // 从光标位置向后查找，找到最近的 @
+  let startPos = -1
+  for (let i = cursorPosition - 1; i >= 0; i--) {
+    if (text[i] === '@') {
+      startPos = i
+      break
+    }
+    // 如果遇到空格或换行，停止查找
+    if (text[i] === ' ' || text[i] === '\n') {
+      break
+    }
+  }
+
+  if (startPos === -1) {
+    return { isActive: false, prefix: '', startPosition: -1 }
+  }
+
+  const prefix = text.substring(startPos + 1, cursorPosition)
+  return {
+    isActive: true,
+    prefix,
+    startPosition: startPos
+  }
+}
+
+/**
+ * 在光标位置插入文件提及
+ */
+export function insertMentionAtCursor(
+  text: string,
+  cursorPosition: number,
+  filename: string,
+  mentionStartPos: number
+): { newText: string; newCursorPosition: number } {
+  const beforeMention = text.substring(0, mentionStartPos)
+  const afterMention = text.substring(cursorPosition)
+  const newText = `${beforeMention}@${filename}${afterMention}`
+  const newCursorPosition = mentionStartPos + filename.length + 1
+
+  return { newText, newCursorPosition }
+}

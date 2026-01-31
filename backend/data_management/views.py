@@ -436,12 +436,26 @@ class UserFileViewSet(viewsets.ModelViewSet):
         uploaded_file = serializer.validated_data['file']
         directory_id = serializer.validated_data.get('directory_id')
         custom_filepath = serializer.validated_data.get('filepath', '')
+        subdirectory = serializer.validated_data.get('subdirectory', '')
         
         # 获取用户数据目录
         user_data_path = self._get_user_upload_path(request.user)
         
         # 确定文件保存路径
-        if directory_id:
+        if subdirectory:
+            # 如果指定了子目录（如 attachments），先确保数据库中存在该目录
+            directory_obj, created = UserDirectory.objects.get_or_create(
+                user=request.user,
+                path=subdirectory,
+                source_type=UserDirectory.DIR_TYPE_UPLOAD,
+                defaults={
+                    'name': subdirectory,
+                    'parent': None
+                }
+            )
+            directory_id = directory_obj.id
+            relative_path = os.path.join(subdirectory, uploaded_file.name)
+        elif directory_id:
             directory = UserDirectory.objects.get(id=directory_id, user=request.user, is_deleted=False)
             relative_path = os.path.join(directory.path, uploaded_file.name)
         elif custom_filepath:

@@ -1,4 +1,5 @@
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { dataManagementApi, type UserFile, type DirectoryTree, type ExecutionSpace } from '@/services/dataManagement'
 import { useChatStore } from '@/stores/chat'
@@ -6,6 +7,7 @@ import { formatDate } from '@/utils/format'
 
 export function useDataManagement() {
   // State
+  const router = useRouter()
   const chatStore = useChatStore()
   const activeTab = ref('upload')
   const directoryTree = ref<DirectoryTree[]>([])
@@ -186,6 +188,10 @@ export function useDataManagement() {
       loadExecutionTree()
       conversations.value.length === 0 && loadConversations()
     }
+  }
+
+  const handleBackToChat = () => {
+    router.back()
   }
 
   const handleSelectConversation = async (conv: any) => {
@@ -567,6 +573,7 @@ export function useDataManagement() {
     loadExecutionSpace,
     loadConversations,
     handleTabChange,
+    handleBackToChat,
     handleSelectConversation,
     handleNodeClick,
     handleTreeAreaClick,

@@ -10,8 +10,8 @@ class UserAdmin(BaseUserAdmin):
     search_fields = ('username', 'email')
     
     fieldsets = BaseUserAdmin.fieldsets + (
-        ('额外信息', {'fields': ('avatar', 'bio', 'created_at', 'updated_at')}),
+        ('额外信息', {'fields': ('avatar', 'bio', 'deleted_at')}),
     )
     
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('date_joined', 'last_login')
 

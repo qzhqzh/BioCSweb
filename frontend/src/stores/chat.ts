@@ -87,12 +87,13 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   // 发送消息
-  const sendMessage = async (question: string, conversationId?: number) => {
+  const sendMessage = async (question: string, conversationId?: number, attachmentIds: number[] = []) => {
     try {
       sending.value = true
       const response = await chatApi.sendMessage({
         question,
-        conversation_id: conversationId
+        conversation_id: conversationId,
+        attachment_ids: attachmentIds.length > 0 ? attachmentIds : undefined
       })
       
       const { conversation_id, user_message, assistant_message } = response.data

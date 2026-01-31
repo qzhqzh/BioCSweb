@@ -7,8 +7,9 @@ class User(AbstractUser):
     email = models.EmailField(unique=True, verbose_name='邮箱')
     avatar = models.ImageField(upload_to='avatars/', null=True, blank=True, verbose_name='头像')
     bio = models.TextField(max_length=500, blank=True, verbose_name='个人简介')
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name='创建时间')
-    updated_at = models.DateTimeField(auto_now=True, verbose_name='更新时间')
+    # 注: AbstractUser已经有id, created_at, updated_at字段
+    # 添加deleted_at以支持软删除
+    deleted_at = models.DateTimeField(null=True, blank=True, default=None, verbose_name='删除时间')
     
     class Meta:
         db_table = 'users'

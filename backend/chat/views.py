@@ -53,6 +53,7 @@ def send_message(request):
     
     question = serializer.validated_data['question']
     conversation_id = serializer.validated_data.get('conversation_id')
+    attachment_ids = serializer.validated_data.get('attachment_ids', [])
     
     # 获取或创建对话
     if conversation_id:
@@ -77,6 +78,15 @@ def send_message(request):
         content=question
     )
     
+    # 添加附件到消息
+    if attachment_ids:
+        from data_management.models import UserFile
+        attachments = UserFile.objects.filter(
+            id__in=attachment_ids,
+            user=request.user
+        )
+        user_message.attachments.set(attachments)
+    
     try:
         # 获取活动的 API 配置
         api_config = APIConfiguration.objects.filter(is_active=True).first()
@@ -89,6 +99,10 @@ def send_message(request):
             'question': question,
             'thread_id': conversation.thread_id
         }
+        
+        # 如果有附件，添加到 payload（可选）
+        if attachment_ids:
+            payload['attachment_ids'] = attachment_ids
         
         response = requests.post(
             api_url,

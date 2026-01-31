@@ -37,6 +37,7 @@ class FileUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
     directory_id = serializers.IntegerField(required=False, allow_null=True)
     filepath = serializers.CharField(required=False, allow_blank=True)
+    subdirectory = serializers.CharField(required=False, allow_blank=True)
 
 
 class DirectoryCreateSerializer(serializers.Serializer):

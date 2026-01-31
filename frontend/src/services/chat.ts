@@ -43,6 +43,7 @@ export interface ConversationListItem {
 export interface SendMessageRequest {
   question: string
   conversation_id?: number
+  attachment_ids?: number[] // 附件文件 ID 列表
 }
 
 export interface SendMessageResponse {

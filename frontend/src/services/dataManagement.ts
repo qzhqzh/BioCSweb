@@ -95,7 +95,7 @@ export const dataManagementApi = {
     return api.get('/data/files/execution_files/')
   },
 
-  async uploadFile(file: File, directoryId?: number, filepath?: string): Promise<AxiosResponse<UserFile>> {
+  async uploadFile(file: File, directoryId?: number, filepath?: string, subdirectory?: string): Promise<AxiosResponse<UserFile>> {
     const formData = new FormData()
     formData.append('file', file)
     if (directoryId) {
@@ -103,6 +103,9 @@ export const dataManagementApi = {
     }
     if (filepath) {
       formData.append('filepath', filepath)
+    }
+    if (subdirectory) {
+      formData.append('subdirectory', subdirectory)
     }
     return api.post('/data/files/upload/', formData, {
       headers: {
