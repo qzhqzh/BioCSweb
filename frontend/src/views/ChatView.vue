@@ -181,7 +181,7 @@
 							v-model="Data.inputMessage.value"
 							type="textarea"
 							:rows="3"
-							:placeholder="$t('chat.inputPlaceholder')"
+							:placeholder="$t('chat.inputPlaceholder', { at: '@' })"
 							@keydown.enter.exact.prevent="Data.handleSendMessage"
 							@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
 							@input="Data.handleInputChange"
@@ -213,7 +213,7 @@
 								@click="Data.handleAttachmentClick"
 								:title="$t('chat.uploadAttachment')"
 							/>
-							<span class="input-hint">{{ $t('chat.inputHint') }}</span>
+							<span class="input-hint">{{ $t('chat.inputHint', { at: '@' }) }}</span>
 						</div>
 						<el-button
 							type="primary"
@@ -272,7 +272,7 @@
 							v-model="Data.inputMessage.value"
 							type="textarea"
 							:rows="3"
-							:placeholder="$t('chat.inputPlaceholder')"
+							:placeholder="$t('chat.inputPlaceholder', { at: '@' })"
 							@keydown.enter.exact.prevent="Data.handleSendMessage"
 							@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
 							@input="Data.handleInputChange"
@@ -304,7 +304,7 @@
 								@click="Data.handleAttachmentClick"
 								:title="$t('chat.uploadAttachment')"
 							/>
-							<span class="input-hint">{{ $t('chat.inputHint') }}</span>
+							<span class="input-hint">{{ $t('chat.inputHint', { at: '@' }) }}</span>
 						</div>
 						<el-button
 							type="primary"

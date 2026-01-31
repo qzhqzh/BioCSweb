@@ -63,11 +63,7 @@ export default {
     usernameLength: '用户名长度3-20位',
     emailRequired: '请输入邮箱',
     emailFormat: '请输入正确的邮箱格式',
-    registerSuccessMessage: '注册成功！初始密码已发送到您的邮箱，请查收'
-  },
-
-  // 认证消息
-  auth: {
+    registerSuccessMessage: '注册成功！初始密码已发送到您的邮箱，请查收',
     passwordChangeSuccess: '密码修改成功！',
     passwordChangeFailed: '密码修改失败',
     passwordResetSuccess: '新密码已发送到您的邮箱，请查收',
@@ -88,8 +84,8 @@ export default {
     resultFiles: '结果文件',
     mentionFiles: '引用文件',
     uploadAttachment: '上传附件',
-    inputHint: '按 Enter 发送，Shift+Enter 换行，@@ 引用文件',
-    inputPlaceholder: '输入您的问题，输入 @@ 可引用文件，Ctrl+V 粘贴图片...',
+    inputHint: '按 Enter 发送，Shift+Enter 换行，{at} 引用文件',
+    inputPlaceholder: '输入您的问题，输入 {at} 可引用文件，Ctrl+V 粘贴图片...',
     welcomeTitle: 'Hi，我是Agent：欢迎交流！',
     welcomeDesc: '您好！我是 BioCS Agent，负责生信领域的智能对话与分析，请选择模型或开始输入内容。',
     deleteConversation: '删除对话',
@@ -123,8 +119,8 @@ export default {
     attachments: '附件',
     files: '文件',
     selectFile: '选择文件',
-    mention: '@@提及',
-    mentionUser: '@@提及用户或文件'
+    mention: '{at}提及',
+    mentionUser: '{at}提及用户或文件'
   },
 
   // 数据管理
@@ -343,8 +339,8 @@ export default {
     editUser: '用户编辑/新增对话框',
     editConfig: 'API配置对话框',
     thinking: '正在思考...',
-    sendHint: '按 Enter 发送，Shift+Enter 换行，@@ 引用文件',
-    inputHint: '输入您的问题，输入 @@ 可引用文件，Ctrl+V 粘贴图片...',
+    sendHint: '按 Enter 发送，Shift+Enter 换行，{at} 引用文件',
+    inputHint: '输入您的问题，输入 {at} 可引用文件，Ctrl+V 粘贴图片...',
     referenceFiles: '引用文件',
     uploadAttachments: '上传附件',
     startTyping: '开始输入，欢迎与我交流...（Alt+回车换行）',

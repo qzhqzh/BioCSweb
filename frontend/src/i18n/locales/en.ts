@@ -63,10 +63,7 @@ export default {
     usernameLength: 'Username length must be 3-20 characters',
     emailRequired: 'Please enter email',
     emailFormat: 'Please enter a valid email format',
-    registerSuccessMessage: 'Registration successful! Initial password has been sent to your email, please check'
-  },
-  // Auth Messages
-  auth: {
+    registerSuccessMessage: 'Registration successful! Initial password has been sent to your email, please check',
     passwordChangeSuccess: 'Password changed successfully!',
     passwordChangeFailed: 'Failed to change password',
     passwordResetSuccess: 'New password has been sent to your email. Please check.',
@@ -86,8 +83,8 @@ export default {
     resultFiles: 'Result Files',
     mentionFiles: 'Reference Files',
     uploadAttachment: 'Upload Attachment',
-    inputHint: 'Press Enter to send, Shift+Enter for new line, @@ to mention files',
-    inputPlaceholder: 'Type your question, @@ to reference files, Ctrl+V to paste images...',
+    inputHint: 'Press Enter to send, Shift+Enter for new line, {at} to mention files',
+    inputPlaceholder: 'Type your question, {at} to reference files, Ctrl+V to paste images...',
     welcomeTitle: 'Hi, I\'m Agent: Welcome!',
     welcomeDesc: 'Hello! I\'m BioCS Agent, specializing in intelligent bioinformatics dialogue and analysis. Please select a model or start typing.',
     deleteConversation: 'Delete Conversation',
@@ -339,8 +336,8 @@ export default {
     editUser: 'Edit/Add User Dialog',
     editConfig: 'API Configuration Dialog',
     thinking: 'Thinking...',
-    sendHint: 'Press Enter to send, Shift+Enter for new line, @@ to reference files',
-    inputHint: 'Enter your question, use @@ to reference files, Ctrl+V to paste images...',
+    sendHint: 'Press Enter to send, Shift+Enter for new line, {at} to reference files',
+    inputHint: 'Enter your question, use {at} to reference files, Ctrl+V to paste images...',
     referenceFiles: 'Reference Files',
     uploadAttachments: 'Upload Attachments',
     startTyping: 'Start typing, welcome to chat... (Alt+Enter for new line)',
