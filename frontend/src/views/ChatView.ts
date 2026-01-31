@@ -1,11 +1,12 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Plus, Delete, Position, Loading, Download, Document, Picture, Files, ChatLineRound, FolderOpened, Paperclip, Close } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { renderMarkdown } from '@/utils/markdown'
-import { formatDate, formatFileSize, getFileIcon } from '@/utils/format'
+import { createFormatDate, formatFileSize, getFileIcon } from '@/utils/format'
 import { getAllUserFiles, getMatchedFiles, detectMentionAtCursor, insertMentionAtCursor, type ParsedMessage } from '@/services/mention'
 import { createAttachment, formatAttachmentSize, type MessageAttachment } from '@/services/attachment'
 import type { UserFile } from '@/services/dataManagement'
@@ -14,6 +15,10 @@ export function useChatViewSetup() {
   const router = useRouter()
   const authStore = useAuthStore()
   const chatStore = useChatStore()
+  const { t } = useI18n()
+
+  // 创建格式化日期函数
+  const formatDate = createFormatDate(t)
 
   const inputMessage = ref('')
   const messagesContainer = ref<HTMLDivElement>()
@@ -370,6 +375,7 @@ export function useChatViewSetup() {
     // 导出方法
     authStore,
     chatStore,
+    t,
     renderMarkdown,
     formatDate,
     formatFileSize,

@@ -1,9 +1,14 @@
 <template>
   <div class="login-container">
+    <!-- 右上角语言切换 -->
+    <div class="language-switcher-wrapper">
+      <LanguageSwitcher />
+    </div>
+    
     <div class="login-card">
       <div class="login-header">
         <h1 class="title">BioCS</h1>
-        <p class="subtitle">AI 智能助手</p>
+        <p class="subtitle">{{ $t('pages.chat') }}</p>
       </div>
       
       <el-form
@@ -16,7 +21,7 @@
         <el-form-item prop="username">
           <el-input
             v-model="form.username"
-            placeholder="用户名"
+            :placeholder="$t('auth.username')"
             size="large"
             :prefix-icon="User"
           />
@@ -26,7 +31,7 @@
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="密码"
+            :placeholder="$t('auth.password')"
             size="large"
             :prefix-icon="Lock"
             show-password
@@ -42,17 +47,17 @@
             :loading="loading"
             @click="handleLogin"
           >
-            登录
+            {{ $t('auth.login') }}
           </el-button>
         </el-form-item>
         
         <div class="form-footer">
           <div class="footer-row">
-            <router-link to="/reset-password" class="link">忘记密码？</router-link>
+            <router-link to="/reset-password" class="link">{{ $t('auth.forgotPassword') }}</router-link>
           </div>
           <div class="footer-row">
-            <span>还没有账号？</span>
-            <router-link to="/register" class="link">立即注册</router-link>
+            <span>{{ $t('auth.loginFailed').split('。')[0] }}？</span>
+            <router-link to="/register" class="link">{{ $t('common.create') }}</router-link>
           </div>
         </div>
       </el-form>
@@ -64,6 +69,7 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { User, Lock } from '@element-plus/icons-vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { FormInstance, FormRules } from 'element-plus'
 
@@ -87,6 +93,7 @@ const rules: FormRules = {
     { min: 8, message: '密码长度至少8位', trigger: 'blur' }
   ]
 }
+// TODO: 将上述验证消息替换为 i18n 翻译
 
 const handleLogin = async () => {
   if (!formRef.value) return
@@ -116,6 +123,27 @@ const handleLogin = async () => {
   justify-content: center;
   min-height: 100vh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  position: relative;
+}
+
+.language-switcher-wrapper {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(10px);
+  
+  :deep(.language-button) {
+    color: #333;
+    
+    &:hover {
+      background-color: rgba(102, 126, 234, 0.1);
+    }
+  }
 }
 
 .login-card {

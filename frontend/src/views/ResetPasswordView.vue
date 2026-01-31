@@ -1,5 +1,10 @@
 <template>
   <div class="reset-container">
+    <!-- 右上角语言切换 -->
+    <div class="language-switcher-wrapper">
+      <LanguageSwitcher />
+    </div>
+    
     <div class="reset-card">
       <div class="reset-header">
         <h1 class="title">重置密码</h1>
@@ -48,6 +53,7 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Message } from '@element-plus/icons-vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { authApi } from '@/services/auth'
 import type { FormInstance, FormRules } from 'element-plus'
 
@@ -97,6 +103,27 @@ const handleReset = async () => {
   justify-content: center;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 20px;
+  position: relative;
+}
+
+.language-switcher-wrapper {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(10px);
+  
+  :deep(.language-button) {
+    color: #333;
+    
+    &:hover {
+      background-color: rgba(102, 126, 234, 0.1);
+    }
+  }
 }
 
 .reset-card {

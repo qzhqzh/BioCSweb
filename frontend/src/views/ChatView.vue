@@ -7,12 +7,12 @@
 				<div class="header-buttons">
 					<el-row>
 						<el-button class="data-btn" :icon="Data.FolderOpened" @click="Data.handleDataManagement">
-							数据管理
+							{{ $t('nav.dataManagement') }}
 						</el-button>
 					</el-row>
 					<el-row>
 						<el-button class="new-chat" type="primary" :icon="Data.Plus" @click="Data.handleNewConversation">
-							新建对话
+							{{ $t('chat.newConversation') }}
 						</el-button>
 					</el-row>
 				</div>
@@ -21,7 +21,7 @@
 			<div class="sidebar-section">
 				<div class="section-title">
 					<el-icon><Data.ChatLineRound /></el-icon>
-					<span>历史消息</span>
+					<span>{{ $t('chat.historyMessages') }}</span>
 				</div>
 				<div class="conversation-list">
 					<div
@@ -34,7 +34,7 @@
 						<div class="conv-info">
 							<div class="conv-title">{{ conv.title }}</div>
 							<div class="conv-meta">
-								<span>{{ conv.message_count }} 条消息</span>
+								<span>{{ $t('chat.messagesCount', { n: conv.message_count }) }}</span>
 								<span>{{ Data.formatDate(conv.updated_at) }}</span>
 							</div>
 						</div>
@@ -60,8 +60,8 @@
 					</div>
 					<template #dropdown>
 						<el-dropdown-menu class="user-dropdown-menu">
-							<el-dropdown-item command="profile">个人资料</el-dropdown-item>
-							<el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+							<el-dropdown-item command="profile">{{ $t('auth.profile') }}</el-dropdown-item>
+							<el-dropdown-item command="logout" divided>{{ $t('common.logout') }}</el-dropdown-item>
 						</el-dropdown-menu>
 					</template>
 				</el-dropdown>
@@ -70,6 +70,11 @@
 
 		<!-- 主内容区：聊天界面 -->
 		<div class="main-content">
+			<!-- 右上角语言切换 -->
+			<div class="language-switcher-top-right">
+				<LanguageSwitcher />
+			</div>
+			
 			<div v-if="Data.currentConversation.value" class="chat-area">
 				<!-- 消息列表 -->
 				<div class="messages-container" ref="messagesContainer">
@@ -97,7 +102,7 @@
 							<div v-if="message.result_files?.length" class="result-files">
 								<div class="files-header">
 									<el-icon><Data.Document /></el-icon>
-									<span>结果文件 ({{ message.result_files.length }})</span>
+									<span>{{ $t('chat.resultFiles') }} ({{ message.result_files.length }})</span>
 								</div>
 								<div class="file-list">
 									<div
@@ -176,7 +181,7 @@
 							v-model="Data.inputMessage.value"
 							type="textarea"
 							:rows="3"
-							placeholder="输入您的问题，输入 @ 可引用文件，Ctrl+V 粘贴图片..."
+							:placeholder="$t('chat.inputPlaceholder')"
 							@keydown.enter.exact.prevent="Data.handleSendMessage"
 							@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
 							@input="Data.handleInputChange"
@@ -186,7 +191,7 @@
 
 						<!-- @ 提及下拉菜单 -->
 						<div v-if="Data.mentionDropdownVisible.value && Data.matchedFiles.value.length > 0" class="mention-dropdown">
-							<div class="mention-header">引用文件</div>
+							<div class="mention-header">{{ $t('chat.mentionFiles') }}</div>
 							<div
 								v-for="file in Data.matchedFiles.value"
 								:key="file.id"
@@ -206,9 +211,9 @@
 								:icon="Data.Paperclip"
 								text
 								@click="Data.handleAttachmentClick"
-								title="上传附件"
+								:title="$t('chat.uploadAttachment')"
 							/>
-							<span class="input-hint">按 Enter 发送，Shift+Enter 换行，@ 引用文件</span>
+							<span class="input-hint">{{ $t('chat.inputHint') }}</span>
 						</div>
 						<el-button
 							type="primary"
@@ -217,7 +222,7 @@
 							:disabled="Data.isInputEmpty()"
 							@click="Data.handleSendMessage"
 						>
-							发送
+							{{ $t('chat.send') }}
 						</el-button>
 					</div>
 				</div>
@@ -227,10 +232,9 @@
 			<div v-else class="empty-state">
 				<div class="hero">
 					<div class="hero-logo">BioCS</div>
-					<div class="hero-title">Hi，我是Agent：欢迎交流！</div>
+					<div class="hero-title">{{ $t('chat.welcomeTitle') }}</div>
 					<div class="hero-desc">
-						您好！我是 BioCS Agent，负责生信领域的智能对话与分析，
-						请选择模型或开始输入内容。
+						{{ $t('chat.welcomeDesc') }}
 					</div>
 				</div>
 				<div class="empty-input">
@@ -268,7 +272,7 @@
 							v-model="Data.inputMessage.value"
 							type="textarea"
 							:rows="3"
-							placeholder="开始输入，欢迎与我交流...（Alt+回车换行）"
+							:placeholder="$t('chat.inputPlaceholder')"
 							@keydown.enter.exact.prevent="Data.handleSendMessage"
 							@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
 							@input="Data.handleInputChange"
@@ -278,7 +282,7 @@
 
 						<!-- @ 提及下拉菜单 -->
 						<div v-if="Data.mentionDropdownVisible.value && Data.matchedFiles.value.length > 0" class="mention-dropdown">
-							<div class="mention-header">引用文件</div>
+							<div class="mention-header">{{ $t('chat.mentionFiles') }}</div>
 							<div
 								v-for="file in Data.matchedFiles.value"
 								:key="file.id"
@@ -298,9 +302,9 @@
 								:icon="Data.Paperclip"
 								text
 								@click="Data.handleAttachmentClick"
-								title="上传附件"
+								:title="$t('chat.uploadAttachment')"
 							/>
-							<span class="input-hint">按 Enter 发送，Shift+Enter 换行，@ 引用文件</span>
+							<span class="input-hint">{{ $t('chat.inputHint') }}</span>
 						</div>
 						<el-button
 							type="primary"
@@ -309,7 +313,7 @@
 							:disabled="Data.isInputEmpty()"
 							@click="Data.handleSendMessage"
 						>
-							发送
+							{{ $t('chat.send') }}
 						</el-button>
 					</div>
 				</div>
@@ -330,6 +334,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useChatViewSetup } from './ChatView'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const Data = useChatViewSetup()
 const inputRef = ref()

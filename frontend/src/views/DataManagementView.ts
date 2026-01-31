@@ -1,14 +1,19 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { dataManagementApi, type UserFile, type DirectoryTree, type ExecutionSpace } from '@/services/dataManagement'
 import { useChatStore } from '@/stores/chat'
-import { formatDate } from '@/utils/format'
+import { createFormatDate } from '@/utils/format'
 
 export function useDataManagement() {
   // State
   const router = useRouter()
   const chatStore = useChatStore()
+  const { t } = useI18n()
+  
+  // 创建格式化日期函数
+  const formatDate = createFormatDate(t)
   const activeTab = ref('upload')
   const directoryTree = ref<DirectoryTree[]>([])
   const executionTree = ref<any[]>([])
@@ -67,7 +72,7 @@ export function useDataManagement() {
       directoryTree.value = addIsLeafProperty(treeData)
       flattenDirectories(directoryTree.value)
     } catch (error) {
-      ElMessage.error('加载目录树失败')
+      ElMessage.error(t('dataManagement.loadDirectoryTreeError'))
       console.error(error)
       directoryTree.value = []
     }
@@ -430,7 +435,7 @@ export function useDataManagement() {
         directoryForm.value.name,
         directoryForm.value.parentId || undefined
       )
-      ElMessage.success('目录创建成功')
+      ElMessage.success(t('dataManagement.directoryCreatedSuccess'))
       createDirectoryVisible.value = false
       await loadDirectoryTree()
     } catch (error: any) {
@@ -483,7 +488,7 @@ export function useDataManagement() {
         // 纯数字或空值，使用默认逻辑
         await dataManagementApi.uploadFile(file, dirId || undefined)
       }
-      ElMessage.success('文件创建成功')
+      ElMessage.success(t('dataManagement.fileCreatedSuccess'))
       createFileVisible.value = false
       await loadFiles(fileForm.value.directoryId || 'root')
       await loadExecutionSpace()
@@ -497,12 +502,12 @@ export function useDataManagement() {
 
   const handleDeleteDirectory = async (id: number) => {
     try {
-      await ElMessageBox.confirm('确认删除该目录？此操作仅删除数据库记录,不会删除物理文件。', '提示', {
+      await ElMessageBox.confirm(t('dataManagement.deleteDirectoryConfirmTitle'), t('common.hint'), {
         type: 'warning'
       })
       
       await dataManagementApi.deleteDirectory(id)
-      ElMessage.success('目录已删除')
+      ElMessage.success(t('dataManagement.deleteDirectorySuccess'))
       await loadDirectoryTree()
       if (currentDirectory.value?.id === id) {
         currentDirectory.value = null
@@ -510,7 +515,7 @@ export function useDataManagement() {
       }
     } catch (error: any) {
       if (error !== 'cancel') {
-        ElMessage.error('删除失败')
+        ElMessage.error(t('dataManagement.deleteDirectoryError'))
         console.error(error)
       }
     }
@@ -548,9 +553,9 @@ export function useDataManagement() {
           // 纯数字或空值，使用默认逻辑
           await dataManagementApi.uploadFile(files[i], directoryId)
         }
-        ElMessage.success(`${files[i].name} 上传成功`)
+        ElMessage.success(`${files[i].name} ${t('dataManagement.fileUploadSuccess')}`)
       } catch (error) {
-        ElMessage.error(`${files[i].name} 上传失败`)
+        ElMessage.error(`${files[i].name} ${t('dataManagement.uploadFailed')}`)
         console.error(error)
       }
     }
@@ -573,18 +578,18 @@ export function useDataManagement() {
 
   const handleDeleteFile = async (id: number) => {
     try {
-      await ElMessageBox.confirm('确认删除该文件？此操作仅删除数据库记录,不会删除物理文件。', '提示', {
+      await ElMessageBox.confirm(t('dataManagement.deleteFileConfirmTitle'), t('common.hint'), {
         type: 'warning'
       })
       
       await dataManagementApi.deleteFile(id)
-      ElMessage.success('文件已删除')
+      ElMessage.success(t('dataManagement.deleteFileSuccess'))
       // 刷新文件树和文件列表
       await loadDirectoryTree()
       await loadFiles(currentDirectory.value?.id || 'root')
     } catch (error: any) {
       if (error !== 'cancel') {
-        ElMessage.error('删除失败')
+        ElMessage.error(t('dataManagement.deleteFileError'))
         console.error(error)
       }
     }

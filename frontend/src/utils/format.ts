@@ -7,25 +7,32 @@ export const formatFileSize = (bytes: number): string => {
   return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
 }
 
-export const formatDate = (dateString: string): string => {
-  const date = new Date(dateString)
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-  
-  const minute = 60 * 1000
-  const hour = 60 * minute
-  const day = 24 * hour
-  
-  if (diff < minute) {
-    return '刚刚'
-  } else if (diff < hour) {
-    return `${Math.floor(diff / minute)}分钟前`
-  } else if (diff < day) {
-    return `${Math.floor(diff / hour)}小时前`
-  } else if (diff < 7 * day) {
-    return `${Math.floor(diff / day)}天前`
-  } else {
-    return date.toLocaleDateString('zh-CN')
+// 格式化日期 - 需要传入翻译函数
+export const createFormatDate = (t: (key: string, params?: any) => string) => {
+  return (dateString: string): string => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diff = now.getTime() - date.getTime()
+    
+    const minute = 60 * 1000
+    const hour = 60 * minute
+    const day = 24 * hour
+    
+    if (diff < minute) {
+      return t('time.justNow')
+    } else if (diff < hour) {
+      const minutes = Math.floor(diff / minute)
+      return t('time.minutesAgo', { n: minutes })
+    } else if (diff < day) {
+      const hours = Math.floor(diff / hour)
+      return t('time.hoursAgo', { n: hours })
+    } else if (diff < 7 * day) {
+      const days = Math.floor(diff / day)
+      return t('time.daysAgo', { n: days })
+    } else {
+      // 返回日期字符串，由调用者处理本地化
+      return date.toLocaleDateString('zh-CN')
+    }
   }
 }
 

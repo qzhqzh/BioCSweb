@@ -1,5 +1,6 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/services/auth'
@@ -8,6 +9,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 export function useProfile() {
   const router = useRouter()
   const authStore = useAuthStore()
+  const { t } = useI18n()
 
   const formRef = ref<FormInstance>()
   const loading = ref(false)
@@ -20,8 +22,8 @@ export function useProfile() {
 
   const rules: FormRules = {
     email: [
-      { required: true, message: '请输入邮箱', trigger: 'blur' },
-      { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+      { required: true, message: t('validation.required'), trigger: 'blur' },
+      { type: 'email', message: t('validation.emailFormat'), trigger: 'blur' }
     ]
   }
 

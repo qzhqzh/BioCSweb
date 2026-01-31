@@ -1,9 +1,14 @@
 <template>
   <div class="register-container">
+    <!-- 右上角语言切换 -->
+    <div class="language-switcher-wrapper">
+      <LanguageSwitcher />
+    </div>
+    
     <div class="register-card">
       <div class="register-header">
-        <h1 class="title">注册 BioCS</h1>
-        <p class="subtitle">创建您的 AI 助手账号</p>
+        <h1 class="title">{{ t('auth.registerTitle') }}</h1>
+        <p class="subtitle">{{ t('auth.registerSubtitle') }}</p>
       </div>
       
       <el-form
@@ -16,7 +21,7 @@
         <el-form-item prop="username">
           <el-input
             v-model="form.username"
-            placeholder="用户名"
+            :placeholder="t('auth.usernamePlaceholder')"
             size="large"
             :prefix-icon="User"
           />
@@ -25,7 +30,7 @@
         <el-form-item prop="email">
           <el-input
             v-model="form.email"
-            placeholder="邮箱"
+            :placeholder="t('auth.emailPlaceholder')"
             size="large"
             :prefix-icon="Message"
             @keyup.enter="handleRegister"
@@ -33,7 +38,7 @@
         </el-form-item>
         
         <el-alert
-          title="初始密码将发送到您的邮箱"
+          :title="t('auth.passwordNotice')"
           type="info"
           :closable="false"
           show-icon
@@ -48,13 +53,13 @@
             :loading="loading"
             @click="handleRegister"
           >
-            注册
+            {{ t('auth.registerButton') }}
           </el-button>
         </el-form-item>
         
         <div class="form-footer">
-          <span>已有账号？</span>
-          <router-link to="/login" class="link">立即登录</router-link>
+          <span>{{ t('auth.hasAccount') }}</span>
+          <router-link to="/login" class="link">{{ t('auth.goLogin') }}</router-link>
         </div>
       </el-form>
     </div>
@@ -64,13 +69,16 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { User, Lock, Message } from '@element-plus/icons-vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { FormInstance, FormRules } from 'element-plus'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { t } = useI18n()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
@@ -82,12 +90,12 @@ const form = reactive({
 
 const rules: FormRules = {
   username: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 3, max: 20, message: '用户名长度3-20位', trigger: 'blur' }
+    { required: true, message: t('auth.usernameRequired'), trigger: 'blur' },
+    { min: 3, max: 20, message: t('auth.usernameLength'), trigger: 'blur' }
   ],
   email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+    { required: true, message: t('auth.emailRequired'), trigger: 'blur' },
+    { type: 'email', message: t('auth.emailFormat'), trigger: 'blur' }
   ]
 }
 
@@ -103,7 +111,7 @@ const handleRegister = async () => {
           form.email
         )
         if (success) {
-          ElMessage.success('注册成功！初始密码已发送到您的邮箱，请查收')
+          ElMessage.success(t('auth.registerSuccessMessage'))
           router.push('/login')
         }
       } finally {
@@ -121,6 +129,27 @@ const handleRegister = async () => {
   justify-content: center;
   min-height: 100vh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  position: relative;
+}
+
+.language-switcher-wrapper {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(10px);
+  
+  :deep(.language-button) {
+    color: #333;
+    
+    &:hover {
+      background-color: rgba(102, 126, 234, 0.1);
+    }
+  }
 }
 
 .register-card {
