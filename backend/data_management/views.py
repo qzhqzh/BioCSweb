@@ -265,6 +265,99 @@ class UserFileViewSet(viewsets.ModelViewSet):
         
         return Response(UserFileSerializer(user_file).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=['get'])
+    def download(self, request, pk=None):
+        """下载文件"""
+        from django.http import FileResponse
+        
+        user_file = self.get_object()
+        file_path = user_file.get_file_path()
+        
+        if not os.path.exists(file_path):
+            return Response({'error': '文件不存在'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # 返回文件
+        response = FileResponse(open(file_path, 'rb'))
+        response['Content-Type'] = user_file.file_type or 'application/octet-stream'
+        response['Content-Disposition'] = f'inline; filename="{user_file.filename}"'
+        return response
+
+    @action(detail=True, methods=['get'])
+    def preview(self, request, pk=None):
+        """预览文件内容"""
+        user_file = self.get_object()
+        user_data_path = self._get_user_upload_path(request.user)
+        full_path = os.path.join(user_data_path, user_file.filepath)
+        
+        if not os.path.exists(full_path):
+            return Response({'error': '文件不存在'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # 获取文件大小（MB）
+        file_size_mb = user_file.file_size / (1024 * 1024)
+        
+        # 判断文件类型
+        file_ext = os.path.splitext(user_file.filename)[1].lower()
+        
+        # 图片文件
+        image_exts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg']
+        if file_ext in image_exts:
+            if file_size_mb > 20:
+                return Response({
+                    'type': 'image',
+                    'can_preview': False,
+                    'message': '图片文件大于20MB，无法预览'
+                }, status=status.HTTP_200_OK)
+            
+            # 返回图片URL（使用文件ID）
+            return Response({
+                'type': 'image',
+                'can_preview': True,
+                'file_id': user_file.id,
+                'file_size': user_file.file_size,
+                'size_display': user_file.size_display
+            }, status=status.HTTP_200_OK)
+        
+        # 文本文件（包括生物信息学常见格式）
+        text_exts = ['.txt', '.md', '.json', '.xml', '.html', '.css', '.js', '.py', '.java', 
+                     '.c', '.cpp', '.h', '.sh', '.yml', '.yaml', '.log', '.csv',
+                     '.fa', '.fasta', '.fastq', '.fq']
+        # 表格文件（包括生物信息学bed格式）
+        table_exts = ['.bed', '.xlsx', '.xls', '.tsv']
+        
+        if file_ext in text_exts or file_ext in table_exts:
+            try:
+                with open(full_path, 'r', encoding='utf-8') as f:
+                    lines = []
+                    for i, line in enumerate(f):
+                        if i >= 20:
+                            break
+                        lines.append(line.rstrip('\n'))
+                
+                # 判断返回的类型
+                file_type = 'table' if file_ext in table_exts else 'text'
+                
+                return Response({
+                    'type': file_type,
+                    'can_preview': True,
+                    'content': '\n'.join(lines),
+                    'total_lines': len(lines),
+                    'has_more': len(lines) == 20,
+                    'file_ext': file_ext
+                }, status=status.HTTP_200_OK)
+            except UnicodeDecodeError:
+                return Response({
+                    'type': 'text',
+                    'can_preview': False,
+                    'message': '文件编码无法识别'
+                }, status=status.HTTP_200_OK)
+        
+        # 其他文件类型不支持预览
+        return Response({
+            'type': 'unknown',
+            'can_preview': False,
+            'message': f'不支持预览 {file_ext} 格式的文件'
+        }, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=['delete'])
     def soft_delete(self, request, pk=None):
         """软删除文件（仅删除数据库记录）"""

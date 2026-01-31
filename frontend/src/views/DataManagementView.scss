@@ -74,7 +74,9 @@
       }
       
       .tree-container {
-        min-height: 200px;
+        min-height: 100%;
+        height: 100%;
+        cursor: default;
       }
       
       :deep(.el-tree) {
@@ -116,10 +118,100 @@
     }
 
     .files-card {
+      .empty-hint {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 60px 20px;
+      }
+      
       .file-name {
         display: flex;
         align-items: center;
         gap: 8px;
+      }
+
+      .file-preview-container {
+        padding: 16px;
+        height: 100%;
+        overflow: auto;
+
+        .text-preview {
+          .text-content {
+            background: #f5f7fa;
+            border: 1px solid #e4e7ed;
+            border-radius: 4px;
+            padding: 16px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow-x: auto;
+            margin: 0;
+          }
+        }
+
+        .image-preview {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 16px;
+
+          .preview-image {
+            max-width: 100%;
+            max-height: 70vh;
+            cursor: pointer;
+            
+            :deep(img) {
+              border-radius: 4px;
+              box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+              transition: transform 0.2s;
+              
+              &:hover {
+                transform: scale(1.02);
+              }
+            }
+
+            :deep(.el-image__wrapper) {
+              border: none;
+            }
+          }
+
+          .image-error {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 40px;
+            color: #909399;
+            
+            .el-icon {
+              font-size: 48px;
+            }
+          }
+
+          .image-info {
+            color: #909399;
+            font-size: 14px;
+            margin: 0;
+          }
+        }
+
+        .no-preview-message {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 300px;
+          
+          p {
+            color: #909399;
+            font-size: 18px;
+            margin: 0;
+            text-align: center;
+          }
+        }
       }
     }
 

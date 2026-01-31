@@ -103,6 +103,16 @@ export const dataManagementApi = {
     return api.delete(`/data/files/${id}/soft_delete/`)
   },
 
+  async previewFile(id: number): Promise<AxiosResponse<any>> {
+    return api.get(`/data/files/${id}/preview/`)
+  },
+
+  async downloadFile(id: number): Promise<AxiosResponse<Blob>> {
+    return api.get(`/data/files/${id}/download/`, {
+      responseType: 'blob'
+    })
+  },
+
   async syncFiles(): Promise<AxiosResponse<{ message: string; synced_count: number }>> {
     return api.post('/data/files/sync/')
   },

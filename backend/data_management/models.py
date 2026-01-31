@@ -51,6 +51,12 @@ class UserFile(models.Model):
             size /= 1024.0
         return f"{size:.2f} PB"
 
+    def get_file_path(self):
+        """获取文件的绝对路径"""
+        workspace_root = getattr(settings, 'WORKSPACE_ROOT', os.path.join(settings.BASE_DIR.parent, 'workspace'))
+        user_workspace = os.path.join(workspace_root, f"user_{self.user.id}", 'upload')
+        return os.path.join(user_workspace, self.filepath)
+
 
 class ExecutionSpace(models.Model):
     """用户执行空间配置"""

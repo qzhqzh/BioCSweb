@@ -22,7 +22,7 @@
       <el-tab-pane label="上传目录" name="upload">
         <div class="content-wrapper">
       <!-- 左侧目录树 -->
-      <el-card class="tree-card" @click.self="handleClearSelection">
+      <el-card class="tree-card">
         <template #header>
           <div class="section-title">
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -43,7 +43,7 @@
           </div>
         </template>
         
-        <div class="tree-container" @click="handleTreeAreaClick">
+        <div class="tree-container" @click.capture="handleTreeAreaClick">
           <el-tree
             ref="treeRef"
             :data="directoryTree"
@@ -86,44 +86,102 @@
         </div>
       </el-card>
 
-      <!-- 右侧文件列表 -->
+      <!-- 右侧内容区域 -->
       <el-card class="files-card">
         <template #header>
           <div class="section-title">
-            <el-icon><Document /></el-icon>
-            <span>文件列表 {{ currentDirectory ? `- ${currentDirectory.name}` : '- 根目录' }}</span>
+            <el-icon v-if="currentFile"><Document /></el-icon>
+            <el-icon v-else><Folder /></el-icon>
+            <span v-if="currentFile">文件预览 - {{ currentFile.filename }}</span>
+            <span v-else>文件列表{{ currentDirectory ? ` - ${currentDirectory.name}` : ' - 根目录' }}</span>
           </div>
         </template>
 
-        <el-table :data="files" style="width: 100%" v-loading="loading">
-          <el-table-column prop="filename" label="文件名" min-width="200">
-            <template #default="{ row }">
-              <div class="file-name">
-                <el-icon><Document /></el-icon>
-                <span>{{ row.filename }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column prop="size_display" label="大小" width="120" />
-          <el-table-column prop="file_type" label="类型" width="150" />
-          <el-table-column prop="created_at" label="上传时间" width="180">
-            <template #default="{ row }">
-              {{ formatDate(row.created_at) }}
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="100">
-            <template #default="{ row }">
-              <el-button
-                type="danger"
-                size="small"
-                text
-                @click="handleDeleteFile(row.id)"
-              >
-                <el-icon><Delete /></el-icon>
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <!-- 文件预览区域 -->
+        <div v-if="currentFile" class="file-preview-container" v-loading="previewLoading">
+          <!-- 文本/表格预览 -->
+          <div v-if="filePreview && (filePreview.type === 'text' || filePreview.type === 'table') && filePreview.can_preview" class="text-preview">
+            <pre class="text-content">{{ filePreview.content }}</pre>
+            <el-alert
+              v-if="filePreview.has_more"
+              type="info"
+              :closable="false"
+              show-icon
+              title="仅显示前20行，无法展示更多"
+              style="margin-top: 10px;"
+            />
+          </div>
+
+          <!-- 图片预览 -->
+          <div v-else-if="filePreview && filePreview.type === 'image' && filePreview.can_preview" class="image-preview">
+            <el-image 
+              v-if="filePreview.imageUrl" 
+              :src="filePreview.imageUrl" 
+              :preview-src-list="[filePreview.imageUrl]"
+              fit="contain"
+              class="preview-image"
+              @error="handleImageError"
+            >
+              <template #error>
+                <div class="image-error">
+                  <el-icon><Picture /></el-icon>
+                  <span>加载失败</span>
+                </div>
+              </template>
+            </el-image>
+            <p class="image-info">文件大小: {{ currentFile.size_display }} (点击图片可放大查看)</p>
+          </div>
+
+          <!-- 无法预览 -->
+          <div v-else-if="filePreview && !filePreview.can_preview" class="no-preview-message">
+            <p>{{ filePreview.message || '此文件类型暂不支持预览' }}</p>
+          </div>
+
+          <!-- 加载失败 -->
+          <div v-else-if="!previewLoading && !filePreview" class="no-preview-message">
+            <p>加载预览失败</p>
+          </div>
+        </div>
+
+        <!-- 文件列表区域 -->
+        <div v-else>
+          <div v-if="files.length === 0 && !loading" class="empty-hint">
+            <el-empty description="当前目录暂无文件" />
+            <p style="color: #909399; font-size: 14px; margin-top: -10px;">
+              {{ currentDirectory ? '点击左侧目录树可以查看该目录下的文件' : '您可以在左侧目录树中选择目录，或上传文件' }}
+            </p>
+          </div>
+
+          <el-table v-else :data="files" style="width: 100%" v-loading="loading">
+            <el-table-column prop="filename" label="文件名" min-width="200">
+              <template #default="{ row }">
+                <div class="file-name">
+                  <el-icon><Document /></el-icon>
+                  <span>{{ row.filename }}</span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column prop="size_display" label="大小" width="120" />
+            <el-table-column prop="file_type" label="类型" width="150" />
+            <el-table-column prop="created_at" label="上传时间" width="180">
+              <template #default="{ row }">
+                {{ formatDate(row.created_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="100">
+              <template #default="{ row }">
+                <el-button
+                  type="danger"
+                  size="small"
+                  text
+                  @click="handleDeleteFile(row.id)"
+                >
+                  <el-icon><Delete /></el-icon>
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
       </el-card>
     </div>
       </el-tab-pane>
@@ -248,7 +306,8 @@
 </template>
 
 <script setup lang="ts">
-import { Upload, FolderAdd, Refresh, Folder, Document, Delete, DocumentAdd, ChatLineRound } from '@element-plus/icons-vue'
+import { Upload, FolderAdd, Refresh, Folder, Document, Delete, DocumentAdd, ChatLineRound, Picture } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { useDataManagement } from './DataManagementView'
 
 const {
@@ -261,6 +320,8 @@ const {
   executionSpace,
   currentDirectory,
   currentFile,
+  filePreview,
+  previewLoading,
   loading,
   syncing,
   creating,
@@ -288,6 +349,12 @@ const {
   handleSync,
   formatDate
 } = useDataManagement()
+
+// 图片加载错误处理
+const handleImageError = (event: Event) => {
+  console.error('Image load error:', event)
+  ElMessage.error('图片加载失败')
+}
 </script>
 
 <style scoped lang="scss" src="./DataManagementView.scss"></style>

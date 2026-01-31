@@ -16,6 +16,8 @@ export function useDataManagement() {
   const executionSpace = ref<ExecutionSpace | null>(null)
   const currentDirectory = ref<DirectoryTree | null>(null)
   const currentFile = ref<UserFile | null>(null)
+  const filePreview = ref<any>(null)
+  const previewLoading = ref(false)
   const loading = ref(false)
   const syncing = ref(false)
   const creating = ref(false)
@@ -129,9 +131,9 @@ export function useDataManagement() {
     resultFiles.value = []
   }
 
-  const handleNodeClick = (data: any) => {
+  const handleNodeClick = async (data: any) => {
     if (data.type === 'file') {
-      // 点击文件，设置当前文件并清除目录选中
+      // 点击文件，加载预览
       currentFile.value = {
         id: data.file_id,
         filename: data.name,
@@ -139,18 +141,49 @@ export function useDataManagement() {
         file_size: data.file_size,
         size_display: data.size_display,
         file_type: data.file_type,
-        directory: null,  // 文件节点不带目录信息，需要从父节点推断
+        directory: null,
         created_at: data.created_at,
         updated_at: data.created_at,
         is_deleted: false,
         user: 0
       }
       currentDirectory.value = null
+      
+      // 加载文件预览
+      await loadFilePreview(data.file_id)
     } else {
-      // 点击目录
+      // 点击目录，加载文件列表
       currentDirectory.value = data as DirectoryTree
       currentFile.value = null
+      filePreview.value = null
       loadFiles(data.id)
+    }
+  }
+
+  const loadFilePreview = async (fileId: number) => {
+    previewLoading.value = true
+    filePreview.value = null
+    try {
+      const response = await dataManagementApi.previewFile(fileId)
+      console.log('Preview response:', response.data)
+      filePreview.value = response.data
+      
+      // 如果是图片，加载图片 blob URL
+      if (response.data.type === 'image' && response.data.can_preview) {
+        try {
+          const imageBlob = await dataManagementApi.downloadFile(fileId)
+          const blobUrl = URL.createObjectURL(imageBlob.data)
+          filePreview.value.imageUrl = blobUrl
+        } catch (error) {
+          console.error('Load image blob failed:', error)
+        }
+      }
+    } catch (error) {
+      ElMessage.error('加载文件预览失败')
+      console.error(error)
+      filePreview.value = null
+    } finally {
+      previewLoading.value = false
     }
   }
 
@@ -159,8 +192,14 @@ export function useDataManagement() {
     const target = event.target as HTMLElement
     
     // 如果点击的不是树节点内容，则取消选中
-    if (!target.closest('.el-tree-node__content')) {
+    // 检查是否点击在节点的可点击区域
+    const isClickOnNode = target.closest('.el-tree-node__content')
+    const isClickOnButton = target.closest('.el-button')
+    
+    if (!isClickOnNode && !isClickOnButton) {
       handleClearSelection()
+      // 阻止事件冒泡，避免触发其他点击事件
+      event.stopPropagation()
     }
   }
 
@@ -386,6 +425,8 @@ export function useDataManagement() {
     executionSpace,
     currentDirectory,
     currentFile,
+    filePreview,
+    previewLoading,
     loading,
     syncing,
     creating,
@@ -419,6 +460,7 @@ export function useDataManagement() {
     handleFileSelect,
     handleDeleteFile,
     handleSync,
-    formatDate
+    formatDate,
+    loadFilePreview
   }
 }
