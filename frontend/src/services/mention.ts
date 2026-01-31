@@ -5,17 +5,40 @@ import { dataManagementApi, type UserFile } from './dataManagement'
  */
 export async function getAllUserFiles(): Promise<UserFile[]> {
   try {
+    const normalizeFiles = (data: unknown): UserFile[] => {
+      if (Array.isArray(data)) return data as UserFile[]
+      const results = (data as any)?.results
+      if (Array.isArray(results)) return results as UserFile[]
+      const nested = (data as any)?.data
+      if (Array.isArray(nested)) return nested as UserFile[]
+      return []
+    }
+
     // 获取上传目录文件
     const uploadResponse = await dataManagementApi.getFilesWithParams({ 
       source_type: 'upload' 
     })
-    const uploadFiles = Array.isArray(uploadResponse.data) ? uploadResponse.data : []
+    const uploadFiles = normalizeFiles(uploadResponse.data)
+
+    console.debug('[mention] upload files', { count: uploadFiles.length })
 
     // 获取执行目录文件
     const executionResponse = await dataManagementApi.getExecutionFiles()
-    const executionFiles = Array.isArray(executionResponse.data) ? executionResponse.data : []
+    const executionFiles = normalizeFiles(executionResponse.data)
 
-    return [...uploadFiles, ...executionFiles]
+    console.debug('[mention] execution files', { count: executionFiles.length })
+
+    const combined = [...uploadFiles, ...executionFiles]
+
+    // 如果都为空，尝试兜底获取全部文件
+    if (combined.length === 0) {
+      const allResponse = await dataManagementApi.getFiles('root')
+      const allFiles = normalizeFiles(allResponse.data)
+      console.debug('[mention] fallback all files', { count: allFiles.length })
+      return allFiles
+    }
+
+    return combined
   } catch (error) {
     console.error('Failed to fetch user files:', error)
     return []

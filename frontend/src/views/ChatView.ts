@@ -46,9 +46,16 @@ export function useChatViewSetup() {
   })
 
   const ensureFilesLoaded = async (force = false) => {
+    console.debug('[mention] ensureFilesLoaded start', {
+      force,
+      loading: loadingFiles.value,
+      loaded: allFilesLoaded.value,
+      cachedCount: allFiles.value.length
+    })
     if (loadingFiles.value) return
     if (!force && allFiles.value.length > 0) {
       allFilesLoaded.value = true
+      console.debug('[mention] ensureFilesLoaded skip (cache hit)')
       return
     }
     const now = Date.now()
@@ -59,6 +66,7 @@ export function useChatViewSetup() {
     allFiles.value = await getAllUserFiles()
     allFilesLoaded.value = true
     loadingFiles.value = false
+    console.debug('[mention] ensureFilesLoaded done', { count: allFiles.value.length })
   }
 
   const handleNewConversation = async () => {
@@ -99,6 +107,9 @@ export function useChatViewSetup() {
   }
 
   const handleInputChange = async (event?: Event | string) => {
+    console.debug('[mention] input change', {
+      eventType: typeof event === 'string' ? 'string' : event?.type
+    })
     const textarea = (inputRef.value?.$refs.textarea as HTMLTextAreaElement)
       || (event && typeof event !== 'string' ? (event.target as HTMLTextAreaElement) : undefined)
     if (!textarea) return
@@ -107,12 +118,20 @@ export function useChatViewSetup() {
 
     const mention = detectMentionAtCursor(inputMessage.value, cursorPosition)
 
+    console.debug('[mention] detect', {
+      text: inputMessage.value,
+      cursorPosition,
+      isActive: mention.isActive,
+      prefix: mention.prefix
+    })
+
     if (mention.isActive) {
       if (!allFilesLoaded.value || allFiles.value.length === 0) {
         await ensureFilesLoaded()
       }
       // 显示提及下拉菜单（即使 prefix 为空，也显示最接近的5个文件）
       matchedFiles.value = getMatchedFiles(allFiles.value, mention.prefix)
+      console.debug('[mention] matched files', { count: matchedFiles.value.length })
       mentionStartPos.value = mention.startPosition
 
       // 计算下拉菜单位置
