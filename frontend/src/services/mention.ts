@@ -24,15 +24,37 @@ export async function getAllUserFiles(): Promise<UserFile[]> {
 
 /**
  * 根据前缀获取匹配的文件列表（最多5个）
+ * 如果前缀为空，返回最近创建的文件
  */
 export function getMatchedFiles(files: UserFile[], prefix: string, limit: number = 5): UserFile[] {
   if (!prefix.trim()) {
-    return files.slice(0, limit)
+    // 如果没有前缀，按创建时间倒序返回最接近的文件（最新的先）
+    return files
+      .sort((a, b) => {
+        const dateA = new Date(a.created_at).getTime()
+        const dateB = new Date(b.created_at).getTime()
+        return dateB - dateA // 降序
+      })
+      .slice(0, limit)
   }
 
   const lowerPrefix = prefix.toLowerCase()
   return files
-    .filter(file => file.filename.toLowerCase().startsWith(lowerPrefix))
+    .filter(file => file.filename.toLowerCase().includes(lowerPrefix))
+    .sort((a, b) => {
+      // 优先显示名字以前缀开头的文件
+      const aStartsWith = a.filename.toLowerCase().startsWith(lowerPrefix)
+      const bStartsWith = b.filename.toLowerCase().startsWith(lowerPrefix)
+      
+      if (aStartsWith !== bStartsWith) {
+        return aStartsWith ? -1 : 1
+      }
+      
+      // 其次按创建时间排序
+      const dateA = new Date(a.created_at).getTime()
+      const dateB = new Date(b.created_at).getTime()
+      return dateB - dateA
+    })
     .slice(0, limit)
 }
 
