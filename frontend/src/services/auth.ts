@@ -4,6 +4,9 @@ export interface User {
   id: number
   username: string
   email: string
+  is_active?: boolean
+  is_superuser?: boolean
+  is_staff?: boolean
   avatar?: string
   bio?: string
   created_at: string
@@ -65,5 +68,21 @@ export const authApi = {
     api.post<{ message: string }>('/auth/change-password/', { 
       old_password: oldPassword, 
       new_password: newPassword 
-    })
+    }),
+
+  // 管理员：用户管理
+  adminListUsers: (search?: string) => {
+    console.log('adminListUsers called with search:', search)
+    const params = search ? { search } : {}
+    console.log('Request params:', params)
+    return api.get<User[]>('/auth/admin/users/', { params })
+  },
+  adminCreateUser: (data: { username: string; email: string }) =>
+    api.post<User>('/auth/admin/users/', data),
+  adminUpdateUser: (id: number, data: Partial<User>) =>
+    api.patch<User>(`/auth/admin/users/${id}/`, data),
+  adminToggleUser: (id: number, isActive: boolean) =>
+    api.post(`/auth/admin/users/${id}/disable/`, { is_active: isActive }),
+  adminResetPassword: (id: number) =>
+    api.post(`/auth/admin/users/${id}/reset-password/`)
 }

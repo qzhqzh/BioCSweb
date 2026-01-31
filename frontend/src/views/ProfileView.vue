@@ -3,224 +3,185 @@
     <el-card class="profile-card">
       <template #header>
         <div class="card-header">
-          <span>个人资料</span>
-          <el-button text @click="router.back()">返回</el-button>
+          <span>账号管理</span>
+          <el-button text @click="handleBack">返回</el-button>
         </div>
       </template>
 
-      <el-form
-        ref="formRef"
-        :model="form"
-        :rules="rules"
-        label-width="100px"
-      >
-        <el-form-item label="用户名">
-          <el-input v-model="form.username" disabled />
-        </el-form-item>
+      <el-tabs v-model="activeTab" class="profile-tabs">
+        <!-- 个人资料 Tab -->
+        <el-tab-pane label="个人资料" name="profile">
+          <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+            <el-form-item label="用户名">
+              <el-input v-model="form.username" disabled />
+            </el-form-item>
 
+            <el-form-item label="邮箱" prop="email">
+              <el-input v-model="form.email" />
+            </el-form-item>
+
+            <el-form-item label="个人简介" prop="bio">
+              <el-input v-model="form.bio" type="textarea" :rows="4" maxlength="500" show-word-limit />
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" :loading="loading" @click="handleUpdate">更新资料</el-button>
+              <el-button @click="handleBack">取消</el-button>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 修改密码 Tab -->
+        <el-tab-pane label="修改密码" name="password">
+          <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-width="100px">
+            <el-form-item label="当前密码" prop="oldPassword">
+              <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入当前密码" />
+            </el-form-item>
+
+            <el-form-item label="新密码" prop="newPassword">
+              <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="请输入新密码 (至少8位)" />
+            </el-form-item>
+
+            <el-form-item label="确认密码" prop="confirmPassword">
+              <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" :loading="passwordLoading" @click="handleChangePassword">修改密码</el-button>
+              <el-button @click="clearPasswordForm">清空</el-button>
+              <el-button @click="handleResetPassword">重置密码</el-button>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <!-- 用户管理 Tab (仅superuser可见) -->
+        <el-tab-pane v-if="isAdmin" label="用户管理" name="admin">
+          <div class="admin-toolbar">
+            <el-input v-model="searchText" placeholder="搜索用户名或邮箱" clearable @clear="loadUsers" @change="handleSearch" />
+            <el-button type="primary" @click="openCreateDialog">新增用户</el-button>
+            <el-button @click="loadUsers">刷新列表</el-button>
+          </div>
+
+          <el-table :data="users" v-loading="usersLoading" style="width: 100%">
+            <el-table-column prop="id" label="ID" width="70" />
+            <el-table-column prop="username" label="用户名" />
+            <el-table-column prop="email" label="邮箱" />
+            <el-table-column prop="is_active" label="状态" width="90">
+              <template #default="scope">
+                <el-tag :type="scope.row.is_active ? 'success' : 'danger'">
+                  {{ scope.row.is_active ? '启用' : '禁用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="260">
+              <template #default="scope">
+                <el-button size="small" @click="openEditDialog(scope.row)">编辑</el-button>
+                <el-button size="small" type="warning" @click="toggleUser(scope.row)">
+                  {{ scope.row.is_active ? '禁用' : '启用' }}
+                </el-button>
+                <el-button size="small" type="danger" @click="resetUserPassword(scope.row)">重置密码</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+
+    <!-- 用户编辑/新增对话框 -->
+    <el-dialog v-model="userDialogVisible" :title="userDialogTitle" width="400px">
+      <el-form ref="userFormRef" :model="userForm" :rules="userRules" label-width="90px">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="userForm.username" :disabled="isEdit" />
+        </el-form-item>
         <el-form-item label="邮箱" prop="email">
-          <el-input v-model="form.email" />
+          <el-input v-model="userForm.email" />
         </el-form-item>
-
-        <el-form-item label="个人简介" prop="bio">
-          <el-input
-            v-model="form.bio"
-            type="textarea"
-            :rows="4"
-            maxlength="500"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleUpdate">
-            更新资料
-          </el-button>
-          <el-button @click="router.back()">取消</el-button>
+        <el-form-item label="状态" prop="is_active" v-if="isEdit">
+          <el-switch v-model="userForm.is_active" />
         </el-form-item>
       </el-form>
-    </el-card>
-
-    <el-card class="profile-card" style="margin-top: 20px">
-      <template #header>
-        <div class="card-header">
-          <span>修改密码</span>
-        </div>
+      <template #footer>
+        <el-button @click="userDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="userDialogLoading" @click="submitUser">保存</el-button>
       </template>
-
-      <el-form
-        ref="passwordFormRef"
-        :model="passwordForm"
-        :rules="passwordRules"
-        label-width="100px"
-      >
-        <el-form-item label="当前密码" prop="oldPassword">
-          <el-input
-            v-model="passwordForm.oldPassword"
-            type="password"
-            show-password
-            placeholder="请输入当前密码"
-          />
-        </el-form-item>
-
-        <el-form-item label="新密码" prop="newPassword">
-          <el-input
-            v-model="passwordForm.newPassword"
-            type="password"
-            show-password
-            placeholder="请输入新密码 (至少8位)"
-          />
-        </el-form-item>
-
-        <el-form-item label="确认密码" prop="confirmPassword">
-          <el-input
-            v-model="passwordForm.confirmPassword"
-            type="password"
-            show-password
-            placeholder="请再次输入新密码"
-          />
-        </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" :loading="passwordLoading" @click="handleChangePassword">
-            修改密码
-          </el-button>
-          <el-button @click="resetPasswordForm">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ref, onMounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { authApi } from '@/services/auth'
-import type { FormInstance, FormRules } from 'element-plus'
+import { useProfile } from '@/composables/useProfile'
+import { usePassword } from '@/composables/usePassword'
+import { useAdmin } from '@/composables/useAdmin'
 
-const router = useRouter()
+const activeTab = ref('profile')
 const authStore = useAuthStore()
 
-const formRef = ref<FormInstance>()
-const passwordFormRef = ref<FormInstance>()
-const loading = ref(false)
-const passwordLoading = ref(false)
+// 个人资料功能
+const {
+  formRef,
+  loading,
+  form,
+  rules,
+  initForm,
+  handleUpdate,
+  handleBack
+} = useProfile()
 
-const form = reactive({
-  username: '',
-  email: '',
-  bio: ''
-})
+// 密码管理功能
+const {
+  passwordFormRef,
+  passwordLoading,
+  passwordForm,
+  passwordRules,
+  clearPasswordForm,
+  handleChangePassword,
+  handleResetPassword
+} = usePassword()
 
-const passwordForm = reactive({
-  oldPassword: '',
-  newPassword: '',
-  confirmPassword: ''
-})
-
-const validatePasswordConfirm = (rule: any, value: any, callback: any) => {
-  if (value !== passwordForm.newPassword) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
-
-const rules: FormRules = {
-  email: [
-    { required: true, message: '请输入邮箱', trigger: 'blur' },
-    { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
-  ]
-}
-
-const passwordRules: FormRules = {
-  oldPassword: [
-    { required: true, message: '请输入当前密码', trigger: 'blur' }
-  ],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 8, message: '密码长度至少8位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请确认新密码', trigger: 'blur' },
-    { validator: validatePasswordConfirm, trigger: 'blur' }
-  ]
-}
+// 管理员功能
+const {
+  users,
+  usersLoading,
+  searchText,
+  userDialogVisible,
+  userDialogLoading,
+  userFormRef,
+  isEdit,
+  userDialogTitle,
+  userForm,
+  userRules,
+  isAdmin,
+  loadUsers,
+  handleSearch,
+  openCreateDialog,
+  openEditDialog,
+  submitUser,
+  toggleUser,
+  resetUserPassword
+} = useAdmin()
 
 onMounted(() => {
-  if (authStore.user) {
-    form.username = authStore.user.username
-    form.email = authStore.user.email
-    form.bio = authStore.user.bio || ''
+  console.log('ProfileView mounted, isAdmin:', isAdmin.value)
+  console.log('Current user:', authStore.user)
+  initForm()
+  if (isAdmin.value) {
+    console.log('User is admin, loading users on mount')
+    loadUsers()
   }
 })
 
-const handleUpdate = async () => {
-  if (!formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (valid) {
-      loading.value = true
-      try {
-        await authStore.updateProfile({
-          email: form.email,
-          bio: form.bio
-        })
-      } finally {
-        loading.value = false
-      }
-    }
-  })
-}
-
-const handleChangePassword = async () => {
-  if (!passwordFormRef.value) return
-
-  await passwordFormRef.value.validate(async (valid) => {
-    if (valid) {
-      passwordLoading.value = true
-      try {
-        await authApi.changePassword(passwordForm.oldPassword, passwordForm.newPassword)
-        ElMessage.success('密码修改成功！')
-        resetPasswordForm()
-      } catch (error: any) {
-        const message = error.response?.data?.message || '密码修改失败'
-        ElMessage.error(message)
-      } finally {
-        passwordLoading.value = false
-      }
-    }
-  })
-}
-
-const resetPasswordForm = () => {
-  passwordForm.oldPassword = ''
-  passwordForm.newPassword = ''
-  passwordForm.confirmPassword = ''
-  passwordFormRef.value?.clearValidate()
-}
+// 监听tab切换，确保切换到用户管理tab时加载数据
+watch(activeTab, (newTab) => {
+  console.log('Tab changed to:', newTab, 'isAdmin:', isAdmin.value)
+  if (newTab === 'admin' && isAdmin.value) {
+    console.log('Loading users after tab change')
+    loadUsers()
+  }
+})
 </script>
 
 <style scoped lang="scss">
-.profile-container {
-  min-height: 100vh;
-  padding: 40px 20px;
-  background: #f5f5f5;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-}
-
-.profile-card {
-  width: 100%;
-  max-width: 600px;
-
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-}
+@import './ProfileView.scss';
 </style>

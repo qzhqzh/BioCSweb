@@ -111,3 +111,35 @@ BioCS 团队
     except Exception as e:
         print(f"发送密码修改通知邮件失败: {e}")
         return False
+
+
+def send_registration_confirmation_email(user):
+    """发送注册成功确认邮件"""
+    subject = 'BioCS - 欢迎加入'
+    message = f"""
+亲爱的 {user.username}，
+
+感谢您注册 BioCS AI 智能助手！
+
+您的账号已成功创建，您可以开始使用我们的服务了。
+
+登录地址: http://localhost:5173/login
+
+如有任何问题或建议，欢迎随时联系我们。
+
+---
+BioCS 团队
+"""
+    
+    try:
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+            fail_silently=False,
+        )
+        return True
+    except Exception as e:
+        print(f"发送注册确认邮件失败: {e}")
+        return False

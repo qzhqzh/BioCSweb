@@ -43,6 +43,13 @@ const router = createRouter({
 // 路由守卫
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
+  
+  // 如果还没初始化，不重定向，让 App.vue 处理
+  if (!authStore.isInitialized) {
+    next()
+    return
+  }
+  
   const requiresAuth = to.meta.requiresAuth !== false
 
   if (requiresAuth && !authStore.isAuthenticated) {

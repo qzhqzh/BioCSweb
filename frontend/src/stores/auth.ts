@@ -1,3 +1,6 @@
+  const isInitialized = ref(false)
+
+  const isAuthenticated = computed(() => !!user.value && !!accessToken.value)
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi, type User } from '@/services/auth'
@@ -24,6 +27,7 @@ export const useAuthStore = defineStore('auth', () => {
         clearAuth()
       }
     }
+        isInitialized.value = true
   }
 
   // 登录
@@ -58,7 +62,29 @@ export const useAuthStore = defineStore('auth', () => {
       ElMessage.success('注册成功！初始密码已发送到您的邮箱')
       return true
     } catch (error: any) {
-      const message = error.response?.data?.message || '注册失败'
+      // 处理 DRF 验证错误格式
+      let message = '注册失败，请检查输入信息'
+      
+      if (error.response?.data) {
+        const data = error.response.data
+        
+        // 优先使用后端自定义的 error 字段
+        if (data.error) {
+          message = data.error
+        }
+        // 如果是字段验证错误 { "email": ["错误信息"], "username": ["错误信息"] }
+        else if (data.email) {
+          message = Array.isArray(data.email) ? data.email[0] : data.email
+        } else if (data.username) {
+          message = Array.isArray(data.username) ? data.username[0] : data.username
+        } else if (data.message) {
+          message = data.message
+        } else if (data.detail) {
+          message = data.detail
+        } else if (typeof data === 'string') {
+          message = data
+        }
+      }
       ElMessage.error(message)
       return false
     }
@@ -113,6 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     user,
     isAuthenticated,
+    isInitialized,
     initializeAuth,
     login,
     register,

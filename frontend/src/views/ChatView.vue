@@ -14,7 +14,7 @@
           v-for="conv in chatStore.conversations"
           :key="conv.id"
           class="conversation-item"
-          :class="{ active: currentConversation?.id === conv.id }"
+          :class="{ active: currentConversation && currentConversation.id === conv.id }"
           @click="handleSelectConversation(conv.id)"
         >
           <div class="conv-info">
@@ -36,8 +36,8 @@
       <div class="sidebar-footer">
         <el-dropdown @command="handleUserAction">
           <div class="user-info">
-            <el-avatar :size="32">{{ authStore.user?.username[0] }}</el-avatar>
-            <span>{{ authStore.user?.username }}</span>
+            <el-avatar :size="32">{{ authStore.user?.username?.[0] || 'U' }}</el-avatar>
+            <span>{{ authStore.user?.username || 'User' }}</span>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
@@ -233,8 +233,9 @@ const handleUserAction = (command: string) => {
   if (command === 'profile') {
     router.push('/profile')
   } else if (command === 'logout') {
-    authStore.logout()
-    router.push('/login')
+    authStore.logout().then(() => {
+      router.push('/login')
+    })
   }
 }
 
