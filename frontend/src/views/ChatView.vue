@@ -216,15 +216,6 @@
 							发送
 						</el-button>
 					</div>
-
-					<!-- 隐藏的文件输入 -->
-					<input
-						ref="fileInputRef"
-						type="file"
-						multiple
-						style="display: none"
-						@change="Data.handleFileSelect"
-					/>
 				</div>
 			</div>
 
@@ -239,16 +230,73 @@
 					</div>
 				</div>
 				<div class="empty-input">
-					<el-input
-						v-model="Data.inputMessage.value"
-						type="textarea"
-						:rows="3"
-						placeholder="开始输入，欢迎与我交流...（Alt+回车换行）"
-						@keydown.enter.exact.prevent="Data.handleSendMessage"
-						@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
-					/>
+					<!-- 附件预览 -->
+					<div v-if="Data.attachments.value.length > 0" class="attachments-preview">
+						<div
+							v-for="attachment in Data.attachments.value"
+							:key="attachment.id"
+							class="attachment-item"
+						>
+							<div v-if="attachment.type === 'image' || attachment.type === 'screenshot'" class="attachment-image">
+								<img v-if="attachment.preview" :src="attachment.preview" :alt="attachment.name" />
+								<el-icon v-else><Data.Picture /></el-icon>
+							</div>
+							<div v-else class="attachment-file">
+								<el-icon><Data.Document /></el-icon>
+							</div>
+							<div class="attachment-info">
+								<div class="attachment-name">{{ attachment.name }}</div>
+								<div class="attachment-size">{{ Data.formatAttachmentSize(attachment.size) }}</div>
+							</div>
+							<el-button
+								:icon="Data.Close"
+								text
+								type="danger"
+								size="small"
+								@click="Data.handleRemoveAttachment(attachment.id)"
+							/>
+						</div>
+					</div>
+
+					<div style="position: relative;">
+						<el-input
+							v-model="Data.inputMessage.value"
+							type="textarea"
+							:rows="3"
+							placeholder="开始输入，欢迎与我交流...（Alt+回车换行）"
+							@keydown.enter.exact.prevent="Data.handleSendMessage"
+							@keydown.enter.shift.exact="Data.inputMessage.value += '\n'"
+							@input="Data.handleInputChange"
+							@blur="Data.handleInputBlur"
+							@paste="Data.handlePaste"
+						/>
+
+						<!-- @ 提及下拉菜单 -->
+						<div v-if="Data.mentionDropdownVisible.value && Data.matchedFiles.value.length > 0" class="mention-dropdown">
+							<div class="mention-header">引用文件</div>
+							<div
+								v-for="file in Data.matchedFiles.value"
+								:key="file.id"
+								class="mention-item"
+								@click="Data.handleSelectMentionFile(file)"
+							>
+								<el-icon><Data.Document /></el-icon>
+								<span class="mention-filename">{{ file.filename }}</span>
+								<span class="mention-path">{{ file.filepath }}</span>
+							</div>
+						</div>
+					</div>
+
 					<div class="input-actions">
-						<span class="input-hint">按 Enter 发送，Shift+Enter 换行</span>
+						<div class="action-buttons">
+							<el-button
+								:icon="Data.Paperclip"
+								text
+								@click="Data.handleAttachmentClick"
+								title="上传附件"
+							/>
+							<span class="input-hint">按 Enter 发送，Shift+Enter 换行，@ 引用文件</span>
+						</div>
 						<el-button
 							type="primary"
 							:icon="Data.Position"
@@ -261,6 +309,15 @@
 					</div>
 				</div>
 			</div>
+
+			<!-- 统一的隐藏文件输入 -->
+			<input
+				ref="fileInputRef"
+				type="file"
+				multiple
+				style="display: none"
+				@change="Data.handleFileSelect"
+			/>
 		</div>
 	</div>
 </template>
