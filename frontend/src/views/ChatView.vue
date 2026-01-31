@@ -49,13 +49,17 @@
 			</div>
 
 			<div class="sidebar-footer">
-				<el-dropdown @command="Data.handleUserAction">
+				<el-dropdown
+					class="user-dropdown"
+					popper-class="user-dropdown-popper"
+					@command="Data.handleUserAction"
+				>
 					<div class="user-info">
 						<el-avatar :size="32">{{ Data.authStore.user?.username?.[0] || 'U' }}</el-avatar>
 						<span>{{ Data.authStore.user?.username || 'User' }}</span>
 					</div>
 					<template #dropdown>
-						<el-dropdown-menu>
+						<el-dropdown-menu class="user-dropdown-menu">
 							<el-dropdown-item command="profile">个人资料</el-dropdown-item>
 							<el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
 						</el-dropdown-menu>

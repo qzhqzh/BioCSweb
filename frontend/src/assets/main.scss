@@ -135,3 +135,51 @@ body {
     height: auto;
   }
 }
+
+/* 用户菜单下拉框全局自定义样式 */
+.el-dropdown-menu.user-dropdown-menu {
+  min-width: 160px !important;
+  background: #ffffff !important;
+  border-radius: 12px !important;
+  border: none !important;
+  box-shadow: 0 10px 24px rgba(14, 164, 122, 0.10) !important;
+  padding: 8px 0 !important;
+  background-clip: padding-box !important;
+  overflow: hidden !important;
+}
+
+/* 下拉弹层定位与箭头样式（避免重影/黑边） */
+.el-popper.user-dropdown-popper {
+  margin-left: 8px !important;
+}
+
+.el-popper.user-dropdown-popper .el-popper__arrow::before {
+  box-shadow: none !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+.el-popper.user-dropdown-popper .el-popper__arrow {
+  display: none !important;
+}
+
+.el-dropdown-menu.user-dropdown-menu .el-dropdown-menu__item {
+  padding: 10px 16px !important;
+  color: #333333 !important;
+  font-size: 14px !important;
+  transition: all 0.2s ease !important;
+
+  &:hover {
+    background: #f0f9f7 !important;
+    color: #0ea47a !important;
+  }
+}
+
+.el-dropdown-menu.user-dropdown-menu .el-dropdown-menu__item.is-disabled {
+  color: #cccccc !important;
+  cursor: not-allowed !important;
+
+  &:hover {
+    background: transparent !important;
+  }
+}
