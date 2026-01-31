@@ -1,0 +1,11 @@
+# 开发环境 Dockerfile
+FROM node:20-alpine
+
+WORKDIR /app
+
+# 安装依赖将在 docker-compose 的 command 中进行
+# 这样可以利用 volume 缓存 node_modules
+
+EXPOSE 5173
+
+CMD ["npm", "run", "dev", "--", "--host"]
