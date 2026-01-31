@@ -84,6 +84,49 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+
+        <!-- API配置 Tab -->
+        <el-tab-pane label="API配置" name="api-config">
+          <div class="api-toolbar">
+            <div class="api-status">
+              当前对话发送到：
+              <span class="api-url">
+                {{ activeApiConfig?.api_url || '未设置（将使用系统默认）' }}
+              </span>
+            </div>
+            <div class="api-actions">
+              <el-button type="primary" @click="openApiCreateDialog">新增配置</el-button>
+              <el-button @click="loadApiConfigs">刷新</el-button>
+            </div>
+          </div>
+
+          <el-table :data="apiConfigs" v-loading="apiConfigsLoading" style="width: 100%">
+            <el-table-column prop="name" label="名称" min-width="140" />
+            <el-table-column prop="api_url" label="API地址" min-width="280" />
+            <el-table-column prop="timeout" label="超时(秒)" width="110" />
+            <el-table-column prop="is_active" label="状态" width="90">
+              <template #default="scope">
+                <el-tag :type="scope.row.is_active ? 'success' : 'info'">
+                  {{ scope.row.is_active ? '启用' : '停用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="260">
+              <template #default="scope">
+                <el-button size="small" @click="openApiEditDialog(scope.row)">编辑</el-button>
+                <el-button
+                  size="small"
+                  type="success"
+                  :disabled="scope.row.is_active"
+                  @click="setApiActive(scope.row)"
+                >
+                  设为当前
+                </el-button>
+                <el-button size="small" type="danger" @click="deleteApiConfig(scope.row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -105,18 +148,42 @@
         <el-button type="primary" :loading="userDialogLoading" @click="submitUser">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- API配置对话框 -->
+    <el-dialog v-model="apiDialogVisible" :title="apiDialogTitle" width="520px">
+      <el-form ref="apiFormRef" :model="apiForm" :rules="apiRules" label-width="100px">
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="apiForm.name" />
+        </el-form-item>
+        <el-form-item label="API地址" prop="api_url">
+          <el-input v-model="apiForm.api_url" placeholder="http://localhost:8000/api/chat/fake-public-api/" />
+        </el-form-item>
+        <el-form-item label="超时" prop="timeout">
+          <el-input v-model.number="apiForm.timeout" type="number" />
+        </el-form-item>
+        <el-form-item label="请求头" prop="headersText">
+          <el-input v-model="apiForm.headersText" type="textarea" :rows="5" />
+        </el-form-item>
+        <el-form-item label="启用" prop="is_active">
+          <el-switch v-model="apiForm.is_active" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="apiDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="apiDialogLoading" @click="submitApiConfig">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
-import { useAuthStore } from '@/stores/auth'
 import { useProfile } from '@/composables/useProfile'
 import { usePassword } from '@/composables/usePassword'
 import { useAdmin } from '@/composables/useAdmin'
+import { useApiConfig } from '@/composables/useApiConfig'
 
 const activeTab = ref('profile')
-const authStore = useAuthStore()
 
 // 个人资料功能
 const {
@@ -162,22 +229,36 @@ const {
   resetUserPassword
 } = useAdmin()
 
+// API配置功能
+const {
+  configs: apiConfigs,
+  configsLoading: apiConfigsLoading,
+  dialogVisible: apiDialogVisible,
+  dialogLoading: apiDialogLoading,
+  formRef: apiFormRef,
+  dialogTitle: apiDialogTitle,
+  form: apiForm,
+  rules: apiRules,
+  activeConfig: activeApiConfig,
+  loadConfigs: loadApiConfigs,
+  openCreateDialog: openApiCreateDialog,
+  openEditDialog: openApiEditDialog,
+  submitConfig: submitApiConfig,
+  setActive: setApiActive,
+  deleteConfig: deleteApiConfig
+} = useApiConfig()
+
 onMounted(() => {
-  console.log('ProfileView mounted, isAdmin:', isAdmin.value)
-  console.log('Current user:', authStore.user)
   initForm()
-  if (isAdmin.value) {
-    console.log('User is admin, loading users on mount')
-    loadUsers()
-  }
 })
 
 // 监听tab切换，确保切换到用户管理tab时加载数据
 watch(activeTab, (newTab) => {
-  console.log('Tab changed to:', newTab, 'isAdmin:', isAdmin.value)
   if (newTab === 'admin' && isAdmin.value) {
-    console.log('Loading users after tab change')
     loadUsers()
+  }
+  if (newTab === 'api-config') {
+    loadApiConfigs()
   }
 })
 </script>

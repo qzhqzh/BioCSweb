@@ -97,6 +97,8 @@ const handleLogin = async () => {
       try {
         const success = await authStore.login(form.username, form.password)
         if (success) {
+          // 等待状态更新后再跳转
+          await new Promise(resolve => setTimeout(resolve, 100))
           router.push('/')
         }
       } finally {

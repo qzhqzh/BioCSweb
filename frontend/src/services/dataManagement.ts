@@ -1,0 +1,126 @@
+import { api } from './api'
+import type { AxiosResponse } from 'axios'
+
+// Types
+export interface UserDirectory {
+  id: number
+  name: string
+  parent: number | null
+  path: string
+  is_deleted: boolean
+  created_at: string
+  updated_at: string
+  children_count: number
+  files_count: number
+}
+
+export interface UserFile {
+  id: number
+  directory: number | null
+  filename: string
+  filepath: string
+  file_size: number
+  size_display: string
+  file_type: string
+  is_deleted: boolean
+  created_at: string
+  updated_at: string
+  directory_name: string
+}
+
+export interface ExecutionSpace {
+  id: number
+  username: string
+  workspace_path: string
+  max_storage: number
+  used_storage: number
+  storage_usage_percent: number
+  storage_display: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface DirectoryTree {
+  id: number | string
+  name: string
+  path: string
+  type?: 'directory' | 'file'
+  file_id?: number
+  file_size?: number
+  size_display?: string
+  file_type?: string
+  children: DirectoryTree[]
+  files_count?: number
+  created_at: string
+}
+
+// API Functions
+export const dataManagementApi = {
+  // 目录管理
+  async getDirectories(): Promise<AxiosResponse<UserDirectory[]>> {
+    return api.get('/data/directories/')
+  },
+
+  async getDirectoryTree(): Promise<AxiosResponse<DirectoryTree[]>> {
+    return api.get('/data/directories/tree/')
+  },
+
+  async createDirectory(name: string, parentId?: number): Promise<AxiosResponse<UserDirectory>> {
+    return api.post('/data/directories/create_directory/', {
+      name,
+      parent_id: parentId
+    })
+  },
+
+  async deleteDirectory(id: number): Promise<AxiosResponse<{ message: string }>> {
+    return api.delete(`/data/directories/${id}/soft_delete/`)
+  },
+
+  // 文件管理
+  async getFiles(directoryId?: number | 'root'): Promise<AxiosResponse<UserFile[]>> {
+    const params = directoryId ? { directory_id: directoryId } : {}
+    return api.get('/data/files/', { params })
+  },
+
+  async uploadFile(file: File, directoryId?: number, filepath?: string): Promise<AxiosResponse<UserFile>> {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (directoryId) {
+      formData.append('directory_id', directoryId.toString())
+    }
+    if (filepath) {
+      formData.append('filepath', filepath)
+    }
+    return api.post('/data/files/upload/', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+  },
+
+  async deleteFile(id: number): Promise<AxiosResponse<{ message: string }>> {
+    return api.delete(`/data/files/${id}/soft_delete/`)
+  },
+
+  async syncFiles(): Promise<AxiosResponse<{ message: string; synced_count: number }>> {
+    return api.post('/data/files/sync/')
+  },
+
+  // 执行空间管理
+  async getMyExecutionSpace(): Promise<AxiosResponse<ExecutionSpace>> {
+    return api.get('/data/execution-spaces/my_space/')
+  },
+
+  async getExecutionSpaces(): Promise<AxiosResponse<ExecutionSpace[]>> {
+    return api.get('/data/execution-spaces/')
+  },
+
+  async updateExecutionSpace(id: number, data: Partial<ExecutionSpace>): Promise<AxiosResponse<ExecutionSpace>> {
+    return api.patch(`/data/execution-spaces/${id}/`, data)
+  },
+
+  async recalculateStorageUsage(id: number): Promise<AxiosResponse<ExecutionSpace>> {
+    return api.post(`/data/execution-spaces/${id}/recalculate_usage/`)
+  }
+}

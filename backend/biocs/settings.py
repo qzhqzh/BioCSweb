@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'accounts',
     'chat',
+    'data_management',
 ]
 
 MIDDLEWARE = [
@@ -148,3 +149,11 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 # BioCS AI API Configuration
 BIOCS_AI_API_URL = os.getenv('BIOCS_AI_API_URL', 'http://localhost:8810/process')
 BIOCS_AI_API_TIMEOUT = int(os.getenv('BIOCS_AI_API_TIMEOUT', '300'))  # 5 minutes default
+
+# User Data Management
+WORKSPACE_ROOT = os.getenv('WORKSPACE_ROOT', os.path.join(BASE_DIR.parent, 'workspace'))
+USER_DATA_ROOT = os.path.join(BASE_DIR, 'user_data')  # 已弃用，保持向后兼容
+
+# Media files
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')

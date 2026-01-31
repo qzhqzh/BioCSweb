@@ -3,33 +3,42 @@
     <!-- 侧边栏：对话列表 -->
     <div class="sidebar">
       <div class="sidebar-header">
-        <h2>BioCS</h2>
-        <el-button type="primary" :icon="Plus" @click="handleNewConversation">
-          新对话
+        <div class="brand">BioCS</div>
+        <el-button class="data-btn" :icon="FolderOpened" @click="handleDataManagement">
+          数据管理
+        </el-button>
+        <el-button class="new-chat" type="primary" :icon="Plus" @click="handleNewConversation">
+          新建对话
         </el-button>
       </div>
-      
-      <div class="conversation-list">
-        <div
-          v-for="conv in chatStore.conversations"
-          :key="conv.id"
-          class="conversation-item"
-          :class="{ active: currentConversation && currentConversation.id === conv.id }"
-          @click="handleSelectConversation(conv.id)"
-        >
-          <div class="conv-info">
-            <div class="conv-title">{{ conv.title }}</div>
-            <div class="conv-meta">
-              <span>{{ conv.message_count }} 条消息</span>
-              <span>{{ formatDate(conv.updated_at) }}</span>
+
+      <div class="sidebar-section">
+        <div class="section-title">
+          <el-icon><ChatLineRound /></el-icon>
+          <span>历史消息</span>
+        </div>
+        <div class="conversation-list">
+          <div
+            v-for="(conv, index) in (chatStore.conversations || []).filter(Boolean)"
+            :key="conv?.id ?? index"
+            class="conversation-item"
+            :class="{ active: currentConversation?.id === conv?.id }"
+            @click="conv?.id && handleSelectConversation(conv.id)"
+          >
+            <div class="conv-info">
+              <div class="conv-title">{{ conv.title }}</div>
+              <div class="conv-meta">
+                <span>{{ conv.message_count }} 条消息</span>
+                <span>{{ formatDate(conv.updated_at) }}</span>
+              </div>
             </div>
+            <el-button
+              :icon="Delete"
+              type="danger"
+              text
+              @click.stop="handleDeleteConversation(conv.id)"
+            />
           </div>
-          <el-button
-            :icon="Delete"
-            type="danger"
-            text
-            @click.stop="handleDeleteConversation(conv.id)"
-          />
         </div>
       </div>
       
@@ -41,6 +50,7 @@
           </div>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="data">数据管理</el-dropdown-item>
               <el-dropdown-item command="profile">个人资料</el-dropdown-item>
               <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
             </el-dropdown-menu>
@@ -55,14 +65,14 @@
         <!-- 消息列表 -->
         <div class="messages-container" ref="messagesContainer">
           <div
-            v-for="message in currentConversation.messages"
+            v-for="message in (currentConversation?.messages || [])"
             :key="message.id"
             class="message"
             :class="message.role"
           >
             <div class="message-content">
               <div class="message-header">
-                <strong>{{ message.role === 'user' ? '你' : 'BioCS' }}</strong>
+                <strong :class="{ 'user-name': message.role === 'user' }">{{ message.role === 'user' ? (authStore.user?.username || '你') : 'BioCS' }}</strong>
                 <span class="message-time">{{ formatDate(message.created_at) }}</span>
               </div>
               <div
@@ -148,11 +158,36 @@
 
       <!-- 空状态 -->
       <div v-else class="empty-state">
-        <el-empty description="选择或创建一个对话开始聊天">
-          <el-button type="primary" :icon="Plus" @click="handleNewConversation">
-            开始新对话
-          </el-button>
-        </el-empty>
+        <div class="hero">
+          <div class="hero-logo">BioCS</div>
+          <div class="hero-title">Hi，我是Agent：欢迎交流！</div>
+          <div class="hero-desc">
+            您好！我是 BioCS Agent，负责生信领域的智能对话与分析，
+            请选择模型或开始输入内容。
+          </div>
+        </div>
+        <div class="empty-input">
+          <el-input
+            v-model="inputMessage"
+            type="textarea"
+            :rows="3"
+            placeholder="开始输入，欢迎与我交流...（Alt+回车换行）"
+            @keydown.enter.exact.prevent="handleSendMessage"
+            @keydown.enter.shift.exact="inputMessage += '\n'"
+          />
+          <div class="input-actions">
+            <span class="input-hint">按 Enter 发送，Shift+Enter 换行</span>
+            <el-button
+              type="primary"
+              :icon="Position"
+              :loading="chatStore.sending"
+              :disabled="!inputMessage.trim()"
+              @click="handleSendMessage"
+            >
+              发送
+            </el-button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -162,7 +197,7 @@
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Plus, Delete, Position, Loading, Download, Document, Picture, Files } from '@element-plus/icons-vue'
+import { Plus, Delete, Position, Loading, Download, Document, Picture, Files, ChatLineRound, FolderOpened } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { renderMarkdown } from '@/utils/markdown'
@@ -184,6 +219,10 @@ onMounted(async () => {
 const handleNewConversation = async () => {
   chatStore.clearCurrentConversation()
   inputMessage.value = ''
+}
+
+const handleDataManagement = () => {
+  router.push('/data')
 }
 
 const handleSelectConversation = async (id: number) => {
@@ -230,7 +269,9 @@ const handleDownloadFile = (file: any) => {
 }
 
 const handleUserAction = (command: string) => {
-  if (command === 'profile') {
+  if (command === 'data') {
+    router.push('/data')
+  } else if (command === 'profile') {
     router.push('/profile')
   } else if (command === 'logout') {
     authStore.logout().then(() => {
@@ -250,47 +291,75 @@ const scrollToBottom = () => {
 .chat-container {
   display: flex;
   height: 100vh;
-  background: #f5f5f5;
+  background: #f7f8fa;
 }
 
 .sidebar {
-  width: 280px;
-  background: white;
-  border-right: 1px solid #e0e0e0;
+  width: 240px;
+  background: #ffffff;
+  border-right: 1px solid #eef0f3;
   display: flex;
   flex-direction: column;
 
   .sidebar-header {
-    padding: 20px;
-    border-bottom: 1px solid #e0e0e0;
-    
-    h2 {
-      margin: 0 0 12px 0;
-      font-size: 24px;
-      color: #667eea;
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid #eef0f3;
+
+    .brand {
+      font-size: 18px;
+      font-weight: 600;
+      color: #0b8f7a;
+      margin-bottom: 12px;
+    }
+
+    .data-btn {
+      width: 100%;
+      justify-content: flex-start;
+      margin-bottom: 8px;
+    }
+
+    .new-chat {
+      width: 100%;
+      justify-content: flex-start;
+    }
+  }
+
+  .sidebar-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 0;
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: #6b7280;
     }
   }
 
   .conversation-list {
     flex: 1;
     overflow-y: auto;
-    padding: 8px;
+    padding: 4px 8px 8px;
 
     .conversation-item {
       display: flex;
       align-items: center;
-      padding: 12px;
-      margin-bottom: 4px;
-      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 4px 8px;
+      border-radius: 10px;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: background 0.2s, color 0.2s;
 
       &:hover {
-        background: #f5f5f5;
+        background: #f4f6f8;
       }
 
       &.active {
-        background: #e8eaf6;
+        background: #e9f6f3;
       }
 
       .conv-info {
@@ -316,8 +385,8 @@ const scrollToBottom = () => {
   }
 
   .sidebar-footer {
-    padding: 12px;
-    border-top: 1px solid #e0e0e0;
+    padding: 12px 12px 16px;
+    border-top: 1px solid #eef0f3;
 
     .user-info {
       display: flex;
@@ -339,6 +408,7 @@ const scrollToBottom = () => {
   flex: 1;
   display: flex;
   flex-direction: column;
+  background: #ffffff;
 }
 
 .chat-area {
@@ -346,11 +416,15 @@ const scrollToBottom = () => {
   display: flex;
   flex-direction: column;
   background: white;
+  min-height: 0;
+  overflow: hidden;
 
   .messages-container {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 20px;
+    scroll-behavior: smooth;
 
     .message {
       margin-bottom: 20px;
@@ -365,6 +439,11 @@ const scrollToBottom = () => {
           justify-content: space-between;
           margin-bottom: 8px;
           font-size: 14px;
+
+          .user-name {
+            color: #f59e0b;
+            font-weight: 600;
+          }
 
           .message-time {
             color: #999;
@@ -436,8 +515,19 @@ const scrollToBottom = () => {
         background: #667eea;
         color: white;
 
-        .message-header strong {
-          color: white;
+        .message-header {
+          strong {
+            color: white;
+          }
+
+          .user-name {
+            color: #fcd34d;
+          }
+
+          .message-time {
+            color: rgba(255, 255, 255, 0.85);
+            font-weight: 500;
+          }
         }
       }
 
@@ -455,6 +545,7 @@ const scrollToBottom = () => {
   }
 
   .input-area {
+    flex-shrink: 0;
     padding: 20px;
     border-top: 1px solid #e0e0e0;
     background: white;
@@ -476,8 +567,65 @@ const scrollToBottom = () => {
 .empty-state {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: white;
+  gap: 24px;
+  padding: 40px 24px;
+  background: #ffffff;
+
+  .hero {
+    text-align: center;
+    max-width: 640px;
+
+    .hero-logo {
+      font-size: 40px;
+      font-weight: 700;
+      color: #0b8f7a;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #111827;
+      margin-bottom: 6px;
+    }
+
+    .hero-desc {
+      font-size: 14px;
+      color: #6b7280;
+      line-height: 1.6;
+    }
+  }
+
+  .empty-input {
+    width: 100%;
+    max-width: 640px;
+    background: #ffffff;
+    border: 1px solid #eef0f3;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+
+    :deep(textarea) {
+      border: none;
+      box-shadow: none;
+      resize: none;
+    }
+
+    .input-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+
+      .input-hint {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+    }
+  }
 }
 </style>

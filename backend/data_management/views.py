@@ -1,0 +1,372 @@
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
+from django.db.models import Sum
+from django.conf import settings
+import os
+import shutil
+from pathlib import Path
+from .models import UserFile, UserDirectory, ExecutionSpace
+from .serializers import (
+    UserFileSerializer, UserDirectorySerializer, ExecutionSpaceSerializer,
+    FileUploadSerializer, DirectoryCreateSerializer
+)
+
+
+class UserDirectoryViewSet(viewsets.ModelViewSet):
+    """用户目录管理"""
+    serializer_class = UserDirectorySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return UserDirectory.objects.filter(user=self.request.user, is_deleted=False)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=['post'])
+    def create_directory(self, request):
+        """创建新目录"""
+        serializer = DirectoryCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        name = serializer.validated_data['name']
+        parent_id = serializer.validated_data.get('parent_id')
+        
+        # 验证目录名称
+        import re
+        
+        # 检查是否为空或只包含空格
+        if not name or not name.strip():
+            return Response({'error': '目录名称不能为空'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 检查是否是非法字符（Windows和Linux的非法字符）
+        illegal_chars = r'[<>:"|?*\\/]'
+        if re.search(illegal_chars, name):
+            return Response({'error': '目录名称包含非法字符，不允许使用 < > : " | ? * \\ / 等字符'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 检查是否是保留名称（Windows保留名称）
+        reserved_names = ['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 
+                         'COM6', 'COM7', 'COM8', 'COM9', 'LPT1', 'LPT2', 'LPT3', 'LPT4', 
+                         'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9']
+        if name.upper() in reserved_names:
+            return Response({'error': f'目录名称 "{name}" 是系统保留名称'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 检查名称长度
+        if len(name) > 255:
+            return Response({'error': '目录名称过长，最多255个字符'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 构建路径
+        if parent_id:
+            parent = UserDirectory.objects.get(id=parent_id, user=request.user, is_deleted=False)
+            path = f"{parent.path}/{name}"
+        else:
+            path = name
+        
+        # 检查是否已存在未删除的目录
+        if UserDirectory.objects.filter(user=request.user, path=path, is_deleted=False).exists():
+            return Response({'error': '目录已存在'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # 检查是否存在已删除的同名目录，如果存在则恢复
+        deleted_directory = UserDirectory.objects.filter(
+            user=request.user, 
+            path=path, 
+            is_deleted=True
+        ).first()
+        
+        if deleted_directory:
+            # 恢复已删除的目录
+            deleted_directory.is_deleted = False
+            deleted_directory.parent_id = parent_id
+            deleted_directory.save()
+            directory = deleted_directory
+        else:
+            # 创建新的数据库记录
+            directory = UserDirectory.objects.create(
+                user=request.user,
+                name=name,
+                parent_id=parent_id,
+                path=path
+            )
+        
+        # 确保物理目录存在
+        user_data_path = self._get_user_upload_path(request.user)
+        physical_path = os.path.join(user_data_path, path)
+        os.makedirs(physical_path, exist_ok=True)
+        
+        return Response(UserDirectorySerializer(directory).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'])
+    def soft_delete(self, request, pk=None):
+        """软删除目录（仅删除数据库记录）"""
+        directory = self.get_object()
+        directory.is_deleted = True
+        directory.save()
+        
+        # 递归软删除子目录和文件
+        self._soft_delete_children(directory)
+        
+        return Response({'message': '目录已删除'}, status=status.HTTP_200_OK)
+
+    def _soft_delete_children(self, directory):
+        """递归软删除子元素"""
+        # 软删除文件
+        directory.files.update(is_deleted=True)
+        
+        # 软删除子目录
+        for child in directory.children.filter(is_deleted=False):
+            child.is_deleted = True
+            child.save()
+            self._soft_delete_children(child)
+
+    @action(detail=False, methods=['get'])
+    def tree(self, request):
+        """获取目录树结构（包含文件）"""
+        directories = self.get_queryset().filter(parent__isnull=True)
+        data = []
+        for directory in directories:
+            data.append(self._build_tree(directory))
+        
+        # 添加根目录的文件
+        root_files = UserFile.objects.filter(
+            user=request.user, 
+            directory__isnull=True, 
+            is_deleted=False
+        )
+        for file in root_files:
+            data.append({
+                'id': f'file_{file.id}',
+                'name': file.filename,
+                'path': file.filepath,
+                'type': 'file',
+                'file_id': file.id,
+                'file_size': file.file_size,
+                'size_display': file.size_display,
+                'file_type': file.file_type,
+                'created_at': file.created_at,
+                'children': []  # 文件没有子节点
+            })
+        
+        return Response(data)
+
+    def _build_tree(self, directory):
+        """递归构建目录树（包含文件）"""
+        children = []
+        
+        # 添加子目录
+        sub_directories = directory.children.filter(is_deleted=False)
+        for child in sub_directories:
+            children.append(self._build_tree(child))
+        
+        # 添加文件
+        files = directory.files.filter(is_deleted=False)
+        for file in files:
+            children.append({
+                'id': f'file_{file.id}',
+                'name': file.filename,
+                'path': file.filepath,
+                'type': 'file',
+                'file_id': file.id,
+                'file_size': file.file_size,
+                'size_display': file.size_display,
+                'file_type': file.file_type,
+                'created_at': file.created_at,
+                'children': []  # 文件没有子节点
+            })
+        
+        return {
+            'id': directory.id,
+            'name': directory.name,
+            'path': directory.path,
+            'type': 'directory',
+            'children': children,
+            'files_count': len([c for c in children if c.get('type') == 'file']),
+            'created_at': directory.created_at
+        }
+
+    def _get_user_data_path(self, user):
+        """获取用户数据目录路径"""
+        workspace_root = getattr(settings, 'WORKSPACE_ROOT', os.path.join(settings.BASE_DIR.parent, 'workspace'))
+        user_workspace = os.path.join(workspace_root, f"user_{user.id}")
+        os.makedirs(user_workspace, exist_ok=True)
+        return user_workspace
+    
+    def _get_user_upload_path(self, user):
+        """获取用户上传目录路径"""
+        user_workspace = self._get_user_data_path(user)
+        upload_path = os.path.join(user_workspace, 'upload')
+        os.makedirs(upload_path, exist_ok=True)
+        return upload_path
+
+
+class UserFileViewSet(viewsets.ModelViewSet):
+    """用户文件管理"""
+    serializer_class = UserFileSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = UserFile.objects.filter(user=self.request.user, is_deleted=False)
+        directory_id = self.request.query_params.get('directory_id')
+        if directory_id:
+            if directory_id == 'root':
+                queryset = queryset.filter(directory__isnull=True)
+            else:
+                queryset = queryset.filter(directory_id=directory_id)
+        return queryset
+
+    @action(detail=False, methods=['post'])
+    def upload(self, request):
+        """上传文件"""
+        serializer = FileUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        uploaded_file = serializer.validated_data['file']
+        directory_id = serializer.validated_data.get('directory_id')
+        custom_filepath = serializer.validated_data.get('filepath', '')
+        
+        # 获取用户数据目录
+        user_data_path = self._get_user_upload_path(request.user)
+        
+        # 确定文件保存路径
+        if directory_id:
+            directory = UserDirectory.objects.get(id=directory_id, user=request.user, is_deleted=False)
+            relative_path = os.path.join(directory.path, uploaded_file.name)
+        elif custom_filepath:
+            relative_path = custom_filepath
+        else:
+            relative_path = uploaded_file.name
+        
+        # 保存物理文件
+        full_path = os.path.join(user_data_path, relative_path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        
+        with open(full_path, 'wb+') as destination:
+            for chunk in uploaded_file.chunks():
+                destination.write(chunk)
+        
+        # 获取文件信息
+        file_size = os.path.getsize(full_path)
+        file_type = uploaded_file.content_type or ''
+        
+        # 创建数据库记录
+        user_file = UserFile.objects.create(
+            user=request.user,
+            directory_id=directory_id,
+            filename=uploaded_file.name,
+            filepath=relative_path,
+            file_size=file_size,
+            file_type=file_type
+        )
+        
+        # 更新执行空间使用量
+        self._update_storage_usage(request.user, file_size)
+        
+        return Response(UserFileSerializer(user_file).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'])
+    def soft_delete(self, request, pk=None):
+        """软删除文件（仅删除数据库记录）"""
+        user_file = self.get_object()
+        user_file.is_deleted = True
+        user_file.save()
+        return Response({'message': '文件已删除'}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'])
+    def sync(self, request):
+        """同步文件系统到数据库"""
+        user_data_path = self._get_user_data_path(request.user)
+        
+        synced_count = 0
+        for root, dirs, files in os.walk(user_data_path):
+            relative_root = os.path.relpath(root, user_data_path)
+            if relative_root == '.':
+                relative_root = ''
+            
+            for filename in files:
+                filepath = os.path.join(relative_root, filename) if relative_root else filename
+                full_path = os.path.join(root, filename)
+                
+                # 检查数据库中是否已存在
+                if not UserFile.objects.filter(user=request.user, filepath=filepath).exists():
+                    file_size = os.path.getsize(full_path)
+                    UserFile.objects.create(
+                        user=request.user,
+                        filename=filename,
+                        filepath=filepath,
+                        file_size=file_size,
+                        file_type=''
+                    )
+                    synced_count += 1
+        
+        # 重新计算存储使用量
+        total_size = UserFile.objects.filter(user=request.user, is_deleted=False).aggregate(
+            total=Sum('file_size')
+        )['total'] or 0
+        
+        execution_space, _ = ExecutionSpace.objects.get_or_create(user=request.user)
+        execution_space.used_storage = total_size
+        execution_space.save()
+        
+        return Response({
+            'message': f'同步完成，新增 {synced_count} 个文件',
+            'synced_count': synced_count
+        })
+
+    def _get_user_data_path(self, user):
+        """获取用户数据目录路径"""
+        workspace_root = getattr(settings, 'WORKSPACE_ROOT', os.path.join(settings.BASE_DIR.parent, 'workspace'))
+        user_workspace = os.path.join(workspace_root, f"user_{user.id}")
+        os.makedirs(user_workspace, exist_ok=True)
+        return user_workspace
+    
+    def _get_user_upload_path(self, user):
+        """获取用户上传目录路径"""
+        user_workspace = self._get_user_data_path(user)
+        upload_path = os.path.join(user_workspace, 'upload')
+        os.makedirs(upload_path, exist_ok=True)
+        return upload_path
+
+    def _update_storage_usage(self, user, size_delta):
+        """更新存储使用量"""
+        execution_space, _ = ExecutionSpace.objects.get_or_create(user=user)
+        execution_space.used_storage += size_delta
+        execution_space.save()
+
+
+class ExecutionSpaceViewSet(viewsets.ModelViewSet):
+    """执行空间管理"""
+    serializer_class = ExecutionSpaceSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        if self.request.user.is_superuser:
+            return ExecutionSpace.objects.all()
+        return ExecutionSpace.objects.filter(user=self.request.user)
+
+    @action(detail=False, methods=['get'])
+    def my_space(self, request):
+        """获取当前用户的执行空间"""
+        space, created = ExecutionSpace.objects.get_or_create(
+            user=request.user,
+            defaults={
+                'workspace_path': f'/workspace/user_{request.user.id}',
+                'max_storage': 1073741824  # 1GB
+            }
+        )
+        return Response(ExecutionSpaceSerializer(space).data)
+
+    @action(detail=True, methods=['post'])
+    def recalculate_usage(self, request, pk=None):
+        """重新计算存储使用量"""
+        space = self.get_object()
+        total_size = UserFile.objects.filter(
+            user=space.user, 
+            is_deleted=False
+        ).aggregate(total=Sum('file_size'))['total'] or 0
+        
+        space.used_storage = total_size
+        space.save()
+        
+        return Response(ExecutionSpaceSerializer(space).data)

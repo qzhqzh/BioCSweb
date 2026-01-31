@@ -32,6 +32,12 @@ const routes: RouteRecordRaw[] = [
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/data',
+    name: 'data-management',
+    component: () => import('@/views/DataManagementView.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 

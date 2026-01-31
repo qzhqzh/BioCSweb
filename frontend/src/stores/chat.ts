@@ -14,7 +14,14 @@ export const useChatStore = defineStore('chat', () => {
     try {
       loading.value = true
       const response = await chatApi.getConversations()
-      conversations.value = response.data
+      const data = response.data as any
+      if (Array.isArray(data)) {
+        conversations.value = data
+      } else if (data?.results && Array.isArray(data.results)) {
+        conversations.value = data.results
+      } else {
+        conversations.value = []
+      }
     } catch (error) {
       ElMessage.error('获取对话列表失败')
     } finally {

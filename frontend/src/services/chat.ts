@@ -55,6 +55,17 @@ export interface SendMessageResponse {
   status_message: string
 }
 
+export interface ApiConfiguration {
+  id: number
+  name: string
+  api_url: string
+  timeout: number
+  is_active: boolean
+  headers: Record<string, any>
+  created_at: string
+  updated_at: string
+}
+
 export const chatApi = {
   // 获取对话列表
   getConversations: () => 
@@ -78,5 +89,14 @@ export const chatApi = {
 
   // 发送消息
   sendMessage: (data: SendMessageRequest) => 
-    api.post<SendMessageResponse>('/chat/send/', data)
+    api.post<SendMessageResponse>('/chat/send/', data),
+
+  // API配置管理
+  getApiConfigs: () => api.get<ApiConfiguration[]>('/chat/api-configs/'),
+  createApiConfig: (data: Omit<ApiConfiguration, 'id' | 'created_at' | 'updated_at'>) =>
+    api.post<ApiConfiguration>('/chat/api-configs/', data),
+  updateApiConfig: (id: number, data: Partial<ApiConfiguration>) =>
+    api.patch<ApiConfiguration>(`/chat/api-configs/${id}/`, data),
+  deleteApiConfig: (id: number) => api.delete(`/chat/api-configs/${id}/`),
+  setActiveApiConfig: (id: number) => api.post(`/chat/api-configs/${id}/set_active/`)
 }

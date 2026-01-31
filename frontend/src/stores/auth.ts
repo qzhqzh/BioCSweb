@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const accessToken = ref<string | null>(null)
   const refreshToken = ref<string | null>(null)
+  const isInitialized = ref(false)
 
   const isAuthenticated = computed(() => !!user.value && !!accessToken.value)
 
@@ -27,7 +28,7 @@ export const useAuthStore = defineStore('auth', () => {
         clearAuth()
       }
     }
-        isInitialized.value = true
+    isInitialized.value = true
   }
 
   // 登录
@@ -43,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('access_token', tokens.access)
       localStorage.setItem('refresh_token', tokens.refresh)
       
+      isInitialized.value = true
       ElMessage.success('登录成功')
       return true
     } catch (error) {

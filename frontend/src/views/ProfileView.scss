@@ -28,3 +28,28 @@
   gap: 12px;
   margin-bottom: 12px;
 }
+
+.api-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.api-status {
+  font-size: 13px;
+  color: #666;
+}
+
+.api-url {
+  color: #0b8f7a;
+  margin-left: 6px;
+  font-weight: 600;
+}
+
+.api-actions {
+  display: flex;
+  gap: 10px;
+}
