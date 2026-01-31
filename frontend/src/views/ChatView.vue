@@ -4,12 +4,18 @@
     <div class="sidebar">
       <div class="sidebar-header">
         <div class="brand">BioCS</div>
-        <el-button class="data-btn" :icon="FolderOpened" @click="handleDataManagement">
-          数据管理
-        </el-button>
-        <el-button class="new-chat" type="primary" :icon="Plus" @click="handleNewConversation">
-          新建对话
-        </el-button>
+        <div class="header-buttons">
+          <el-row>
+            <el-button class="data-btn" :icon="FolderOpened" @click="handleDataManagement">
+              数据管理
+            </el-button>
+          </el-row>
+          <el-row>
+            <el-button class="new-chat" type="primary" :icon="Plus" @click="handleNewConversation">
+              新建对话
+            </el-button>
+          </el-row>
+        </div>
       </div>
 
       <div class="sidebar-section">
@@ -50,7 +56,6 @@
           </div>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="data">数据管理</el-dropdown-item>
               <el-dropdown-item command="profile">个人资料</el-dropdown-item>
               <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
             </el-dropdown-menu>
@@ -441,8 +446,16 @@ const handlePaste = async (event: ClipboardEvent) => {
     for (const item of items) {
       if (item.type.startsWith('image/')) {
         // 粘贴的是图片
-        const file = item.getAsFile()
-        if (file) {
+        const blob = item.getAsFile()
+        if (blob) {
+          // 生成带时间戳的文件名，避免冲突
+          const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)
+          const extension = blob.type.split('/')[1] || 'png'
+          const fileName = `screenshot-${timestamp}.${extension}`
+          
+          // 创建新的 File 对象，使用自定义文件名
+          const file = new File([blob], fileName, { type: blob.type })
+          
           const attachment = await createAttachment(file, 'screenshot')
           attachments.value.push(attachment)
           ElMessage.success('已添加粘贴的图片')
@@ -548,9 +561,7 @@ const handleDownloadFile = (file: any) => {
 }
 
 const handleUserAction = (command: string) => {
-  if (command === 'data') {
-    router.push('/data')
-  } else if (command === 'profile') {
+  if (command === 'profile') {
     router.push('/profile')
   } else if (command === 'logout') {
     authStore.logout().then(() => {
@@ -591,15 +602,46 @@ const scrollToBottom = () => {
       margin-bottom: 12px;
     }
 
-    .data-btn {
-      width: 100%;
-      justify-content: flex-start;
-      margin-bottom: 8px;
-    }
+    .header-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
 
-    .new-chat {
-      width: 100%;
-      justify-content: flex-start;
+      .data-btn {
+        width: 100%;
+        justify-content: flex-start;
+        display: flex;
+        align-items: center;
+        background: linear-gradient(135deg, #0ea47a 0%, #06d6a0 100%);
+        border: none;
+        color: white;
+        transition: all 0.3s ease;
+        
+        :deep(.el-icon) {
+          margin-right: 6px;
+        }
+
+        &:hover {
+          background: linear-gradient(135deg, #06d6a0 0%, #0ea47a 100%);
+          transform: translateY(-1px);
+          box-shadow: 0 3px 10px rgba(14, 164, 122, 0.3);
+        }
+
+        &:active {
+          transform: translateY(0);
+        }
+      }
+
+      .new-chat {
+        width: 100%;
+        justify-content: flex-start;
+        display: flex;
+        align-items: center;
+        
+        :deep(.el-icon) {
+          margin-right: 6px;
+        }
+      }
     }
   }
 

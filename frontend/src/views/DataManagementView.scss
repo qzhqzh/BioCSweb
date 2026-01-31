@@ -81,7 +81,12 @@
 
         .header-actions {
           display: flex;
-          gap: 4px;
+          gap: 2px;
+
+          :deep(.el-button) {
+            padding: 8px;
+            margin: 0;
+          }
         }
       }
     }
