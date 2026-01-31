@@ -3,6 +3,16 @@
 
 ### Features
 
+* **auth:** 实现邮件发送注册密码和密码重置功能 eccb1fa
+* 初始化 BioCS AI Chat 项目 65578c6
+
+
+
+# 1.0.0 (2026-01-31)
+
+
+### Features
+
 * 初始化 BioCS AI Chat 项目 65578c6
 
 
