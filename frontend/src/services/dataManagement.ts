@@ -120,13 +120,6 @@ export const dataManagementApi = {
         }
       }
     }
-    console.debug('[upload] payload', {
-      directoryId,
-      hasDirectoryId: directoryId !== undefined && directoryId !== null && directoryId !== '',
-      directoryField: directoryId
-        ? (field === 'auto' ? (/^\d+$/.test(directoryId.toString()) ? 'directory_id' : 'directory') : field)
-        : 'none'
-    })
     if (filepath) {
       formData.append('filepath', filepath)
     }

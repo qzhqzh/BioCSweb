@@ -292,11 +292,6 @@ export function useDataManagement() {
         // 这样上传新文件时可以上传到同一目录
         const parentDir = findFileParentDirectory(data.file_id, directoryTree.value)
         currentDirectory.value = parentDir || null
-        console.debug('[node-click] selected file', {
-          fileId: data.file_id,
-          parentDirId: parentDir?.id,
-          parentDirName: parentDir?.name
-        })
       }
       
       // 加载文件预览
@@ -337,12 +332,6 @@ export function useDataManagement() {
           await loadFiles(dirId)
         }
       }
-
-      console.debug('[directory] selected', {
-        rawId: (data as any)?.id,
-        extractedId: extractDirectoryId(data),
-        keys: Object.keys(data || {})
-      })
     }
   }
 
@@ -350,9 +339,7 @@ export function useDataManagement() {
     previewLoading.value = true
     filePreview.value = null
     try {
-      console.log(`Loading preview for file ID: ${fileId}`)
       const response = await dataManagementApi.previewFile(fileId)
-      console.log('Preview response:', response.data)
       filePreview.value = response.data
       
       // 如果是图片，加载图片 blob URL
@@ -362,12 +349,10 @@ export function useDataManagement() {
           const blobUrl = URL.createObjectURL(imageBlob.data)
           filePreview.value.imageUrl = blobUrl
         } catch (error) {
-          console.error('Load image blob failed:', error)
+          // 加载图片失败，但不影响预览功能
         }
       }
     } catch (error: any) {
-      console.error('Preview error:', error)
-      console.error('Error response:', error.response)
       ElMessage.error('加载文件预览失败')
       filePreview.value = null
     } finally {
@@ -552,13 +537,6 @@ export function useDataManagement() {
       directoryId = selectedUploadDirectoryId.value
     }
     // 否则上传到根目录（不传 directory_id）
-
-    console.debug('[upload] start', {
-      directoryId,
-      currentDirectory: currentDirectory.value?.name,
-      currentDirectoryId: currentDirectory.value?.id,
-      selectedUploadDirectoryId: selectedUploadDirectoryId.value
-    })
 
     for (let i = 0; i < files.length; i++) {
       try {
