@@ -17,8 +17,10 @@ export interface LoginRequest {
 export interface RegisterRequest {
   username: string
   email: string
-  password: string
-  password_confirm: string
+}
+
+export interface RegisterResponse {
+  message: string
 }
 
 export interface LoginResponse {
@@ -36,7 +38,7 @@ export const authApi = {
 
   // 注册
   register: (data: RegisterRequest) => 
-    api.post<LoginResponse>('/auth/register/', data),
+    api.post<RegisterResponse>('/auth/register/', data),
 
   // 登出
   logout: (refreshToken: string) => 
@@ -52,5 +54,16 @@ export const authApi = {
 
   // 刷新 token
   refreshToken: (refreshToken: string) => 
-    api.post<{ access: string }>('/auth/refresh/', { refresh: refreshToken })
+    api.post<{ access: string }>('/auth/refresh/', { refresh: refreshToken }),
+
+  // 重置密码
+  resetPassword: (email: string) => 
+    api.post<{ message: string }>('/auth/reset-password/', { email }),
+
+  // 修改密码
+  changePassword: (oldPassword: string, newPassword: string) => 
+    api.post<{ message: string }>('/auth/change-password/', { 
+      old_password: oldPassword, 
+      new_password: newPassword 
+    })
 }

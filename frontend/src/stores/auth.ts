@@ -48,24 +48,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   // 注册
-  const register = async (username: string, email: string, password: string, passwordConfirm: string) => {
+  const register = async (username: string, email: string) => {
     try {
       const response = await authApi.register({
         username,
-        email,
-        password,
-        password_confirm: passwordConfirm
+        email
       })
-      const { user: userData, tokens } = response.data
-      
-      user.value = userData
-      accessToken.value = tokens.access
-      refreshToken.value = tokens.refresh
-      
-      localStorage.setItem('access_token', tokens.access)
-      localStorage.setItem('refresh_token', tokens.refresh)
-      
-      ElMessage.success('注册成功')
+      // 注册成功后不自动登录，让用户使用邮件中的密码登录
+      ElMessage.success('注册成功！初始密码已发送到您的邮箱')
       return true
     } catch (error: any) {
       const message = error.response?.data?.message || '注册失败'

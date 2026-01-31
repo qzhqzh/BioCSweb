@@ -47,8 +47,13 @@
         </el-form-item>
         
         <div class="form-footer">
-          <span>还没有账号？</span>
-          <router-link to="/register" class="link">立即注册</router-link>
+          <div class="footer-row">
+            <router-link to="/reset-password" class="link">忘记密码？</router-link>
+          </div>
+          <div class="footer-row">
+            <span>还没有账号？</span>
+            <router-link to="/register" class="link">立即注册</router-link>
+          </div>
         </div>
       </el-form>
     </div>
@@ -143,6 +148,14 @@ const handleLogin = async () => {
     text-align: center;
     font-size: 14px;
     color: #666;
+    
+    .footer-row {
+      margin-top: 12px;
+      
+      &:first-child {
+        text-align: right;
+      }
+    }
     
     .link {
       color: #667eea;

@@ -29,6 +29,8 @@
 
 - ✅ 用户注册/登录/登出
 - ✅ JWT 令牌认证
+- ✅ 邮件发送（注册密码、密码重置）
+- ✅ 密码管理（修改密码、忘记密码）
 - ✅ 多对话管理
 - ✅ AI 聊天交互
 - ✅ Markdown 渲染
@@ -50,10 +52,23 @@ cd BioCSweb
 ```bash
 # 后端
 cp backend/.env.example backend/.env
+# 编辑 backend/.env，配置邮件服务器（用于发送注册密码和密码重置邮件）
 
 # 前端
 cp frontend/.env.example frontend/.env
 ```
+
+**重要**：配置邮件服务器
+```env
+# 在 backend/.env 中配置
+EMAIL_HOST=smtp.163.com
+EMAIL_PORT=465
+EMAIL_USE_SSL=True
+EMAIL_HOST_USER=your-email@163.com
+EMAIL_HOST_PASSWORD=your-authorization-code  # 163邮箱授权码
+```
+
+> 注意：邮件配置是必需的，用于发送用户注册时的初始密码。详见 [EMAIL_FEATURE.md](docs/EMAIL_FEATURE.md)
 
 3. 启动服务
 ```bash
@@ -101,6 +116,7 @@ npm version major  # 1.0.0 -> 2.0.0
 - [GIT_CONVENTION.md](GIT_CONVENTION.md) - 提交规范详解
 - [GIT_QUICK_REF.md](GIT_QUICK_REF.md) - 常用命令速查
 - [CHANGELOG.md](CHANGELOG.md) - 项目变更日志
+- [docs/EMAIL_FEATURE.md](docs/EMAIL_FEATURE.md) - 邮件功能详细文档
 
 ## MCP 配置
 

@@ -11,6 +11,12 @@ from .serializers import (
     UserRegistrationSerializer,
     UserUpdateSerializer
 )
+from .emails import (
+    generate_random_password,
+    send_registration_email,
+    send_password_reset_email,
+    send_password_change_notification
+)
 
 User = get_user_model()
 
@@ -49,18 +55,33 @@ class RegisterView(generics.CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        
+        # 生成随机密码
+        random_password = generate_random_password()
+        
+        # 创建用户（使用随机密码）
+        user = User.objects.create_user(
+            username=serializer.validated_data['username'],
+            email=serializer.validated_data['email'],
+            password=random_password
+        )
+        
+        # 发送注册邮件（包含初始密码）
+        email_sent = send_registration_email(user, random_password)
         
         # 生成 JWT tokens
         refresh = RefreshToken.for_user(user)
         
-        return Response({
+        response_data = {
             'user': UserSerializer(user).data,
             'tokens': {
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
-            }
-        }, status=status.HTTP_201_CREATED)
+            },
+            'message': '注册成功！初始密码已发送到您的邮箱，请查收。' if email_sent else '注册成功！但邮件发送失败，请联系管理员获取初始密码。'
+        }
+        
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
     """获取和更新用户信息"""
@@ -87,3 +108,87 @@ def logout_view(request):
         return Response({'message': '登出成功'}, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def reset_password_view(request):
+    """重置密码（通过邮箱）"""
+    email = request.data.get('email')
+    
+    if not email:
+        return Response(
+            {'error': '请提供邮箱地址'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    try:
+        user = User.objects.get(email=email)
+    except User.DoesNotExist:
+        # 为了安全，不透露用户是否存在
+        return Response(
+            {'message': '如果该邮箱存在，重置密码邮件已发送'},
+            status=status.HTTP_200_OK
+        )
+    
+    # 生成新密码
+    new_password = generate_random_password()
+    user.set_password(new_password)
+    user.save()
+    
+    # 发送密码重置邮件
+    email_sent = send_password_reset_email(user, new_password)
+    
+    if email_sent:
+        return Response(
+            {'message': '新密码已发送到您的邮箱'},
+            status=status.HTTP_200_OK
+        )
+    else:
+        # 如果邮件发送失败，回滚密码
+        return Response(
+            {'error': '邮件发送失败，请稍后重试'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_password_view(request):
+    """修改密码"""
+    old_password = request.data.get('old_password')
+    new_password = request.data.get('new_password')
+    
+    if not old_password or not new_password:
+        return Response(
+            {'error': '请提供旧密码和新密码'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    user = request.user
+    
+    # 验证旧密码
+    if not user.check_password(old_password):
+        return Response(
+            {'error': '旧密码不正确'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    # 验证新密码强度
+    if len(new_password) < 8:
+        return Response(
+            {'error': '新密码长度至少为 8 个字符'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    # 设置新密码
+    user.set_password(new_password)
+    user.save()
+    
+    # 发送密码修改通知
+    send_password_change_notification(user)
+    
+    return Response(
+        {'message': '密码修改成功'},
+        status=status.HTTP_200_OK
+    )

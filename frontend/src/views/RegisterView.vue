@@ -28,31 +28,17 @@
             placeholder="邮箱"
             size="large"
             :prefix-icon="Message"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="password">
-          <el-input
-            v-model="form.password"
-            type="password"
-            placeholder="密码"
-            size="large"
-            :prefix-icon="Lock"
-            show-password
-          />
-        </el-form-item>
-        
-        <el-form-item prop="passwordConfirm">
-          <el-input
-            v-model="form.passwordConfirm"
-            type="password"
-            placeholder="确认密码"
-            size="large"
-            :prefix-icon="Lock"
-            show-password
             @keyup.enter="handleRegister"
           />
         </el-form-item>
+        
+        <el-alert
+          title="初始密码将发送到您的邮箱"
+          type="info"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 18px"
+        />
         
         <el-form-item>
           <el-button
@@ -78,6 +64,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { User, Lock, Message } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -90,18 +77,8 @@ const loading = ref(false)
 
 const form = reactive({
   username: '',
-  email: '',
-  password: '',
-  passwordConfirm: ''
+  email: ''
 })
-
-const validatePasswordConfirm = (rule: any, value: any, callback: any) => {
-  if (value !== form.password) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
 
 const rules: FormRules = {
   username: [
@@ -111,14 +88,6 @@ const rules: FormRules = {
   email: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
     { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, message: '密码长度至少8位', trigger: 'blur' }
-  ],
-  passwordConfirm: [
-    { required: true, message: '请确认密码', trigger: 'blur' },
-    { validator: validatePasswordConfirm, trigger: 'blur' }
   ]
 }
 
@@ -131,12 +100,11 @@ const handleRegister = async () => {
       try {
         const success = await authStore.register(
           form.username,
-          form.email,
-          form.password,
-          form.passwordConfirm
+          form.email
         )
         if (success) {
-          router.push('/')
+          ElMessage.success('注册成功！初始密码已发送到您的邮箱，请查收')
+          router.push('/login')
         }
       } finally {
         loading.value = false
