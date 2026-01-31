@@ -9,6 +9,7 @@ dist/
 build/
 .Python
 venv/
+.venv/
 env/
 ENV/
 
@@ -65,3 +66,4 @@ coverage/
 .pytest_cache/
 # Workspace (test files and large generated data)
 workspace/
+example/
