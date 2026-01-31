@@ -66,9 +66,9 @@ class ConversationListSerializer(serializers.ModelSerializer):
 class SendMessageSerializer(serializers.Serializer):
     """发送消息序列化器"""
     question = serializers.CharField(required=True)
-    conversation_id = serializers.IntegerField(required=False)
+    conversation_id = serializers.CharField(required=False, allow_blank=True)  # UUID or string
     attachment_ids = serializers.ListField(
-        child=serializers.IntegerField(),
+        child=serializers.CharField(),  # UUID or string
         required=False,
         default=[]
     )

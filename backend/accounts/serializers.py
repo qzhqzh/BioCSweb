@@ -8,8 +8,8 @@ class UserSerializer(serializers.ModelSerializer):
     """用户序列化器"""
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'avatar', 'bio', 'created_at', 'is_active', 'is_superuser')
-        read_only_fields = ('id', 'created_at')
+        fields = ('id', 'username', 'email', 'avatar', 'bio', 'date_joined', 'is_active', 'is_superuser')
+        read_only_fields = ('id', 'date_joined')
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
     """用户注册序列化器（密码由系统生成并发送到邮箱）"""
@@ -55,9 +55,9 @@ class AdminUserSerializer(serializers.ModelSerializer):
         model = User
         fields = (
             'id', 'username', 'email', 'is_active', 'is_staff', 'is_superuser',
-            'avatar', 'bio', 'created_at'
+            'avatar', 'bio', 'date_joined'
         )
-        read_only_fields = ('id', 'created_at')
+        read_only_fields = ('id', 'date_joined')
 
 
 class AdminUserCreateSerializer(serializers.ModelSerializer):

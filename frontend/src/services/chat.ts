@@ -1,7 +1,7 @@
 import { api } from './api'
 
 export interface ResultFile {
-  id: number
+  id: string  // UUID
   path: string
   name: string
   file_type: string
@@ -11,7 +11,7 @@ export interface ResultFile {
 }
 
 export interface Message {
-  id: number
+  id: string  // UUID
   role: 'user' | 'assistant'
   content: string
   result_files: ResultFile[]
@@ -19,7 +19,7 @@ export interface Message {
 }
 
 export interface Conversation {
-  id: number
+  id: string  // UUID
   title: string
   thread_id: string
   message_count: number
@@ -29,7 +29,7 @@ export interface Conversation {
 }
 
 export interface ConversationListItem {
-  id: number
+  id: string  // UUID
   title: string
   thread_id: string
   message_count: number
@@ -42,12 +42,12 @@ export interface ConversationListItem {
 
 export interface SendMessageRequest {
   question: string
-  conversation_id?: number
-  attachment_ids?: number[] // 附件文件 ID 列表
+  conversation_id?: string  // UUID
+  attachment_ids?: string[]  // UUID 列表
 }
 
 export interface SendMessageResponse {
-  conversation_id: number
+  conversation_id: string  // UUID
   thread_id: string
   user_message: Message
   assistant_message: Message
@@ -57,7 +57,7 @@ export interface SendMessageResponse {
 }
 
 export interface ApiConfiguration {
-  id: number
+  id: string  // UUID
   name: string
   api_url: string
   timeout: number
@@ -73,7 +73,7 @@ export const chatApi = {
     api.get<ConversationListItem[]>('/chat/conversations/'),
 
   // 获取对话详情
-  getConversation: (id: number) => 
+  getConversation: (id: string) => 
     api.get<Conversation>(`/chat/conversations/${id}/`),
 
   // 创建新对话
@@ -81,11 +81,11 @@ export const chatApi = {
     api.post<Conversation>('/chat/conversations/', { title }),
 
   // 更新对话标题
-  updateConversationTitle: (id: number, title: string) => 
+  updateConversationTitle: (id: string, title: string) => 
     api.post(`/chat/conversations/${id}/update_title/`, { title }),
 
   // 删除对话
-  deleteConversation: (id: number) => 
+  deleteConversation: (id: string) => 
     api.delete(`/chat/conversations/${id}/`),
 
   // 发送消息
@@ -96,8 +96,8 @@ export const chatApi = {
   getApiConfigs: () => api.get<ApiConfiguration[]>('/chat/api-configs/'),
   createApiConfig: (data: Omit<ApiConfiguration, 'id' | 'created_at' | 'updated_at'>) =>
     api.post<ApiConfiguration>('/chat/api-configs/', data),
-  updateApiConfig: (id: number, data: Partial<ApiConfiguration>) =>
+  updateApiConfig: (id: string, data: Partial<ApiConfiguration>) =>
     api.patch<ApiConfiguration>(`/chat/api-configs/${id}/`, data),
-  deleteApiConfig: (id: number) => api.delete(`/chat/api-configs/${id}/`),
-  setActiveApiConfig: (id: number) => api.post(`/chat/api-configs/${id}/set_active/`)
+  deleteApiConfig: (id: string) => api.delete(`/chat/api-configs/${id}/`),
+  setActiveApiConfig: (id: string) => api.post(`/chat/api-configs/${id}/set_active/`)
 }

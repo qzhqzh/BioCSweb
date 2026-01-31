@@ -9,7 +9,7 @@ export interface User {
   is_staff?: boolean
   avatar?: string
   bio?: string
-  created_at: string
+  date_joined: string
 }
 
 export interface LoginRequest {

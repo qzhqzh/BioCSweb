@@ -3,9 +3,9 @@ import type { AxiosResponse } from 'axios'
 
 // Types
 export interface UserDirectory {
-  id: number
+  id: string  // UUID
   name: string
-  parent: number | null
+  parent: string | null  // UUID
   path: string
   is_deleted: boolean
   created_at: string
@@ -15,8 +15,8 @@ export interface UserDirectory {
 }
 
 export interface UserFile {
-  id: number
-  directory: number | null
+  id: string  // UUID
+  directory: string | null  // UUID
   filename: string
   filepath: string
   file_size: number
@@ -29,7 +29,7 @@ export interface UserFile {
 }
 
 export interface ExecutionSpace {
-  id: number
+  id: string  // UUID
   username: string
   workspace_path: string
   max_storage: number
@@ -42,11 +42,11 @@ export interface ExecutionSpace {
 }
 
 export interface DirectoryTree {
-  id: number | string
+  id: string  // UUID
   name: string
   path: string
   type?: 'directory' | 'file'
-  file_id?: number
+  file_id?: string  // UUID
   file_size?: number
   size_display?: string
   file_type?: string
