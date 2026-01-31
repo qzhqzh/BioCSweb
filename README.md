@@ -69,6 +69,39 @@ docker-compose up -d
 - 用户名: admin
 - 密码: admin123
 
+## Git 和版本管理
+
+本项目使用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 规范。
+
+### 提交代码
+
+```bash
+# 使用 Commitizen 交互式提交（推荐）
+npm run commit
+
+# 或手动提交
+git commit -m "feat(auth): 添加用户登录功能"
+```
+
+### 生成 Changelog
+
+```bash
+# 手动生成
+npm run changelog
+
+# 发布新版本时自动生成
+npm version patch  # 0.1.0 -> 0.1.1
+npm version minor  # 0.1.0 -> 0.2.0
+npm version major  # 1.0.0 -> 2.0.0
+```
+
+### 详细文档
+
+- [GIT_GUIDE.md](GIT_GUIDE.md) - Git 使用完整指南
+- [GIT_CONVENTION.md](GIT_CONVENTION.md) - 提交规范详解
+- [GIT_QUICK_REF.md](GIT_QUICK_REF.md) - 常用命令速查
+- [CHANGELOG.md](CHANGELOG.md) - 项目变更日志
+
 ## MCP 配置
 
 项目使用 awesome-copilot MCP 服务器，配置位于 [.vscode/mcp.json](.vscode/mcp.json)。
