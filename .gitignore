@@ -63,3 +63,5 @@ coverage/
 *.bak
 *.tmp
 .pytest_cache/
+# Workspace (test files and large generated data)
+workspace/

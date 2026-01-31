@@ -66,6 +66,10 @@ export const dataManagementApi = {
     return api.get('/data/directories/tree/')
   },
 
+  async getExecutionTree(): Promise<AxiosResponse<any[]>> {
+    return api.get('/data/directories/execution_tree/')
+  },
+
   async createDirectory(name: string, parentId?: number): Promise<AxiosResponse<UserDirectory>> {
     return api.post('/data/directories/create_directory/', {
       name,
@@ -81,6 +85,14 @@ export const dataManagementApi = {
   async getFiles(directoryId?: number | 'root'): Promise<AxiosResponse<UserFile[]>> {
     const params = directoryId ? { directory_id: directoryId } : {}
     return api.get('/data/files/', { params })
+  },
+
+  async getFilesWithParams(params: any): Promise<AxiosResponse<UserFile[]>> {
+    return api.get('/data/files/', { params })
+  },
+
+  async getExecutionFiles(): Promise<AxiosResponse<UserFile[]>> {
+    return api.get('/data/files/execution_files/')
   },
 
   async uploadFile(file: File, directoryId?: number, filepath?: string): Promise<AxiosResponse<UserFile>> {

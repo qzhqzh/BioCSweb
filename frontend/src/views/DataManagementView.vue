@@ -188,64 +188,114 @@
 
       <el-tab-pane label="执行目录" name="result">
         <div class="content-wrapper">
-          <!-- 左侧对话列表 -->
+          <!-- 左侧执行目录树 -->
           <el-card class="tree-card">
             <template #header>
               <div class="section-title">
-                <el-icon><ChatLineRound /></el-icon>
-                <span>对话列表</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <el-icon><Folder /></el-icon>
+                  <span>执行文件</span>
+                  <el-tag v-if="executionCurrentDirectory" size="small" closable @close="handleClearSelection" style="margin-left: 8px;">
+                    {{ executionCurrentDirectory.name }}
+                  </el-tag>
+                </div>
                 <div class="header-actions">
-                  <el-button text @click="handleSync" :loading="syncing" title="同步文件">
+                  <el-button text @click="handleSync" :loading="syncing" title="同步执行目录">
                     <el-icon :size="18"><Refresh /></el-icon>
                   </el-button>
                 </div>
               </div>
             </template>
-            <div class="conversation-list">
-              <div class="empty-message" v-if="conversations.length === 0">
-                暂无对话记录
-              </div>
-              <div
-                v-for="conv in conversations"
-                :key="conv.id"
-                class="conversation-item"
-                :class="{ active: selectedConversation?.id === conv.id }"
-                @click="handleSelectConversation(conv)"
+            
+            <div v-if="executionTree.length === 0 && !loading" class="empty-hint">
+              <el-empty description="暂无执行结果文件" />
+              <p style="color: #909399; font-size: 14px; margin-top: -10px;">
+                点击同步按钮从执行目录加载文件
+              </p>
+            </div>
+
+            <div v-else class="tree-container" @click.capture="handleTreeAreaClick">
+              <el-tree
+                ref="executionTreeRef"
+                :data="executionTree"
+                :props="{ label: 'name', children: 'children', isLeaf: 'isLeaf' }"
+                node-key="id"
+                :default-expand-all="false"
+                @node-click="handleNodeClick"
+                :highlight-current="true"
               >
-                <div class="conv-title">对话 #{{ conv.id }}</div>
-                <div class="conv-time">{{ formatDate(conv.updated_at) }}</div>
-              </div>
+              <template #default="{ node, data }">
+                <span class="custom-tree-node">
+                  <span>
+                    <el-icon v-if="data.type === 'directory'"><Folder /></el-icon>
+                    <el-icon v-else><Document /></el-icon>
+                    {{ node.label }}
+                  </span>
+                </span>
+              </template>
+            </el-tree>
             </div>
           </el-card>
 
-          <!-- 右侧文件列表 -->
+          <!-- 右侧文件预览区域 -->
           <el-card class="files-card">
             <template #header>
               <div class="section-title">
-                <el-icon><Document /></el-icon>
-                <span>执行结果文件</span>
+                <el-icon v-if="executionCurrentFile"><Document /></el-icon>
+                <el-icon v-else><Folder /></el-icon>
+                <span v-if="executionCurrentFile">文件预览 - {{ executionCurrentFile.filename }}</span>
+                <span v-else>点击左侧文件预览</span>
               </div>
             </template>
-            <div v-if="!selectedConversation" class="empty-message">
-              请选择一个对话查看执行结果
+
+            <!-- 文件预览区域 -->
+            <div v-if="executionCurrentFile" class="file-preview-container" v-loading="previewLoading">
+              <!-- 文本/表格预览 -->
+              <div v-if="filePreview && (filePreview.type === 'text' || filePreview.type === 'table') && filePreview.can_preview" class="text-preview">
+                <pre class="text-content">{{ filePreview.content }}</pre>
+                <el-alert
+                  v-if="filePreview.has_more"
+                  type="info"
+                  :closable="false"
+                  show-icon
+                  title="仅显示前20行，无法展示更多"
+                  style="margin-top: 10px;"
+                />
+              </div>
+
+              <!-- 图片预览 -->
+              <div v-else-if="filePreview && filePreview.type === 'image' && filePreview.can_preview" class="image-preview">
+                <el-image 
+                  v-if="filePreview.imageUrl" 
+                  :src="filePreview.imageUrl" 
+                  :preview-src-list="[filePreview.imageUrl]"
+                  fit="contain"
+                  class="preview-image"
+                  @error="handleImageError"
+                >
+                  <template #error>
+                    <div class="image-error">
+                      <el-icon><Picture /></el-icon>
+                      <span>加载失败</span>
+                    </div>
+                  </template>
+                </el-image>
+                <p class="image-info">文件大小: {{ executionCurrentFile.size_display }} (点击图片可放大查看)</p>
+              </div>
+
+              <!-- 无法预览 -->
+              <div v-else-if="filePreview && !filePreview.can_preview" class="no-preview-message">
+                <p>{{ filePreview.message || '此文件类型暂不支持预览' }}</p>
+              </div>              <!-- 加载失败 -->
+              <div v-else-if="!previewLoading && !filePreview" class="no-preview-message">
+                <p>加载预览失败</p>
+              </div>
             </div>
-            <el-table v-else :data="resultFiles" style="width: 100%" v-loading="loading">
-              <el-table-column prop="filename" label="文件名" min-width="200">
-                <template #default="{ row }">
-                  <div class="file-name">
-                    <el-icon><Document /></el-icon>
-                    <span>{{ row.filename }}</span>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column prop="size_display" label="大小" width="120" />
-              <el-table-column prop="file_type" label="类型" width="150" />
-              <el-table-column prop="created_at" label="创建时间" width="180">
-                <template #default="{ row }">
-                  {{ formatDate(row.created_at) }}
-                </template>
-              </el-table-column>
-            </el-table>
+
+            <!-- 未选中文件 -->
+            <div v-else class="empty-hint">
+              <el-empty description="未选中文件" />
+            </div>
           </el-card>
         </div>
       </el-tab-pane>
@@ -313,6 +363,7 @@ import { useDataManagement } from './DataManagementView'
 const {
   activeTab,
   directoryTree,
+  executionTree,
   files,
   resultFiles,
   conversations,
@@ -320,6 +371,8 @@ const {
   executionSpace,
   currentDirectory,
   currentFile,
+  executionCurrentDirectory,
+  executionCurrentFile,
   filePreview,
   previewLoading,
   loading,
@@ -332,6 +385,7 @@ const {
   fileInput,
   flatDirectories,
   treeRef,
+  executionTreeRef,
   storageColor,
   handleTabChange,
   handleSelectConversation,
@@ -347,7 +401,8 @@ const {
   handleFileSelect,
   handleDeleteFile,
   handleSync,
-  formatDate
+  formatDate,
+  loadFilePreview
 } = useDataManagement()
 
 // 图片加载错误处理

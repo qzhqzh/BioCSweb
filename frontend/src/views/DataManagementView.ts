@@ -9,13 +9,21 @@ export function useDataManagement() {
   const chatStore = useChatStore()
   const activeTab = ref('upload')
   const directoryTree = ref<DirectoryTree[]>([])
+  const executionTree = ref<any[]>([])
   const files = ref<UserFile[]>([])
   const resultFiles = ref<UserFile[]>([])
   const conversations = ref<any[]>([])
   const selectedConversation = ref<any>(null)
   const executionSpace = ref<ExecutionSpace | null>(null)
+  
+  // 上传目录的选中状态
   const currentDirectory = ref<DirectoryTree | null>(null)
   const currentFile = ref<UserFile | null>(null)
+  
+  // 执行目录的选中状态
+  const executionCurrentDirectory = ref<DirectoryTree | null>(null)
+  const executionCurrentFile = ref<UserFile | null>(null)
+  
   const filePreview = ref<any>(null)
   const previewLoading = ref(false)
   const loading = ref(false)
@@ -37,6 +45,7 @@ export function useDataManagement() {
   const fileInput = ref<HTMLInputElement | null>(null)
   const flatDirectories = ref<any[]>([])
   const treeRef = ref<any>(null)
+  const executionTreeRef = ref<any>(null)
 
   // Computed
   const storageColor = computed(() => {
@@ -97,6 +106,53 @@ export function useDataManagement() {
     }
   }
 
+  const loadFilesWithSourceType = async (directoryId: number | 'root', sourceType: string) => {
+    loading.value = true
+    try {
+      const params: any = { source_type: sourceType }
+      if (directoryId && directoryId !== 'root') {
+        params.directory_id = directoryId
+      } else if (directoryId === 'root') {
+        params.directory_id = 'root'
+      }
+      const response = await dataManagementApi.getFilesWithParams(params)
+      files.value = Array.isArray(response.data) ? response.data : []
+    } catch (error) {
+      ElMessage.error('加载文件列表失败')
+      console.error(error)
+      files.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  const loadExecutionFiles = async () => {
+    loading.value = true
+    try {
+      const response = await dataManagementApi.getExecutionFiles()
+      resultFiles.value = Array.isArray(response.data) ? response.data : []
+    } catch (error) {
+      ElMessage.error('加载执行文件失败')
+      console.error(error)
+      resultFiles.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  const loadExecutionTree = async () => {
+    try {
+      const response = await dataManagementApi.getExecutionTree()
+      const treeData = Array.isArray(response.data) ? response.data : []
+      // 为执行树的每个节点添加 isLeaf 属性
+      // 目录有 children，文件没有
+      executionTree.value = addIsLeafProperty(treeData)
+    } catch (error) {
+      ElMessage.error('加载执行目录树失败')
+      console.error(error)
+      executionTree.value = []
+    }
+  }
   const loadExecutionSpace = async () => {
     try {
       const response = await dataManagementApi.getMyExecutionSpace()
@@ -119,8 +175,16 @@ export function useDataManagement() {
   }
 
   const handleTabChange = (tab: string) => {
-    if (tab === 'result' && conversations.value.length === 0) {
-      loadConversations()
+    if (tab === 'upload') {
+      // 上传标签页：重新加载目录树
+      loadDirectoryTree()
+      currentDirectory.value = null
+      currentFile.value = null
+      files.value = []
+    } else if (tab === 'result') {
+      // 执行标签页：加载执行目录树
+      loadExecutionTree()
+      conversations.value.length === 0 && loadConversations()
     }
   }
 
@@ -134,7 +198,7 @@ export function useDataManagement() {
   const handleNodeClick = async (data: any) => {
     if (data.type === 'file') {
       // 点击文件，加载预览
-      currentFile.value = {
+      const fileObj = {
         id: data.file_id,
         filename: data.name,
         filepath: data.path,
@@ -147,16 +211,53 @@ export function useDataManagement() {
         is_deleted: false,
         user: 0
       }
-      currentDirectory.value = null
+      
+      if (activeTab.value === 'result') {
+        // 执行目录
+        executionCurrentFile.value = fileObj
+        executionCurrentDirectory.value = null
+      } else {
+        // 上传目录
+        currentFile.value = fileObj
+        currentDirectory.value = null
+      }
       
       // 加载文件预览
       await loadFilePreview(data.file_id)
     } else {
       // 点击目录，加载文件列表
-      currentDirectory.value = data as DirectoryTree
-      currentFile.value = null
+      if (activeTab.value === 'result') {
+        // 执行目录
+        executionCurrentDirectory.value = data as DirectoryTree
+        executionCurrentFile.value = null
+      } else {
+        // 上传目录
+        currentDirectory.value = data as DirectoryTree
+        currentFile.value = null
+      }
+      
       filePreview.value = null
-      loadFiles(data.id)
+      
+      // 从 id 中提取纯数字（处理 dir_14 格式）
+      let dirId: number | 'root' | null = null
+      if (typeof data.id === 'string' && data.id.startsWith('dir_')) {
+        dirId = parseInt(data.id.substring(4), 10)
+      } else if (typeof data.id === 'number') {
+        dirId = data.id
+      }
+      
+      // 判断是在哪个标签页，上传目录使用普通的 loadFiles，执行目录使用带 source_type 的
+      if (activeTab.value === 'result') {
+        // 执行目录：调用带 source_type 的 API
+        if (dirId) {
+          await loadFilesWithSourceType(dirId, 'execution')
+        }
+      } else {
+        // 上传目录：使用普通的 API
+        if (dirId) {
+          await loadFiles(dirId)
+        }
+      }
     }
   }
 
@@ -164,6 +265,7 @@ export function useDataManagement() {
     previewLoading.value = true
     filePreview.value = null
     try {
+      console.log(`Loading preview for file ID: ${fileId}`)
       const response = await dataManagementApi.previewFile(fileId)
       console.log('Preview response:', response.data)
       filePreview.value = response.data
@@ -178,9 +280,10 @@ export function useDataManagement() {
           console.error('Load image blob failed:', error)
         }
       }
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Preview error:', error)
+      console.error('Error response:', error.response)
       ElMessage.error('加载文件预览失败')
-      console.error(error)
       filePreview.value = null
     } finally {
       previewLoading.value = false
@@ -204,14 +307,24 @@ export function useDataManagement() {
   }
 
   const handleClearSelection = () => {
-    currentDirectory.value = null
-    currentFile.value = null
-    // 清除树的高亮
-    if (treeRef.value) {
-      treeRef.value.setCurrentKey(null)
+    if (activeTab.value === 'result') {
+      // 执行目录：清除执行目录的选中状态
+      executionCurrentDirectory.value = null
+      executionCurrentFile.value = null
+      if (executionTreeRef.value) {
+        executionTreeRef.value.setCurrentKey(null)
+      }
+      loadExecutionFiles()
+    } else {
+      // 上传目录：清除上传目录的选中状态
+      currentDirectory.value = null
+      currentFile.value = null
+      if (treeRef.value) {
+        treeRef.value.setCurrentKey(null)
+      }
+      loadFiles('root')
     }
-    // 刷新根目录文件列表
-    loadFiles('root')
+    filePreview.value = null
   }
 
   const showCreateDirectoryDialog = () => {
@@ -395,10 +508,11 @@ export function useDataManagement() {
     try {
       const response = await dataManagementApi.syncFiles()
       ElMessage.success(response.data.message)
-      await loadFiles(currentDirectory.value?.id || 'root')
+      // 同步后重新加载执行目录树（会自动同步execution目录）
+      await loadExecutionTree()
       await loadExecutionSpace()
-    } catch (error) {
-      ElMessage.error('同步失败')
+    } catch (error: any) {
+      ElMessage.error(error.response?.data?.message || '同步失败')
       console.error(error)
     } finally {
       syncing.value = false
@@ -418,6 +532,7 @@ export function useDataManagement() {
     // State
     activeTab,
     directoryTree,
+    executionTree,
     files,
     resultFiles,
     conversations,
@@ -425,6 +540,8 @@ export function useDataManagement() {
     executionSpace,
     currentDirectory,
     currentFile,
+    executionCurrentDirectory,
+    executionCurrentFile,
     filePreview,
     previewLoading,
     loading,
@@ -437,6 +554,7 @@ export function useDataManagement() {
     fileInput,
     flatDirectories,
     treeRef,
+    executionTreeRef,
     
     // Computed
     storageColor,
@@ -444,6 +562,8 @@ export function useDataManagement() {
     // Methods
     loadDirectoryTree,
     loadFiles,
+    loadExecutionTree,
+    loadExecutionFiles,
     loadExecutionSpace,
     loadConversations,
     handleTabChange,

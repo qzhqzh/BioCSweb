@@ -5,17 +5,25 @@ import os
 
 class UserDirectory(models.Model):
     """用户目录模型"""
+    DIR_TYPE_UPLOAD = 'upload'
+    DIR_TYPE_EXECUTION = 'execution'
+    DIR_TYPE_CHOICES = [
+        (DIR_TYPE_UPLOAD, '上传目录'),
+        (DIR_TYPE_EXECUTION, '执行目录'),
+    ]
+    
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='directories')
     name = models.CharField(max_length=255, verbose_name='目录名称')
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='children')
     path = models.CharField(max_length=1024, verbose_name='相对路径')
+    source_type = models.CharField(max_length=20, choices=DIR_TYPE_CHOICES, default=DIR_TYPE_UPLOAD, verbose_name='目录来源')
     is_deleted = models.BooleanField(default=False, verbose_name='是否已删除')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'user_directories'
-        unique_together = ['user', 'path']
+        unique_together = ['user', 'path', 'source_type']
         ordering = ['path']
 
     def __str__(self):
@@ -24,12 +32,20 @@ class UserDirectory(models.Model):
 
 class UserFile(models.Model):
     """用户文件模型"""
+    FILE_TYPE_UPLOAD = 'upload'
+    FILE_TYPE_EXECUTION = 'execution'
+    FILE_TYPE_CHOICES = [
+        (FILE_TYPE_UPLOAD, '上传文件'),
+        (FILE_TYPE_EXECUTION, '执行结果'),
+    ]
+    
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='files')
     directory = models.ForeignKey(UserDirectory, null=True, blank=True, on_delete=models.SET_NULL, related_name='files')
     filename = models.CharField(max_length=255, verbose_name='文件名')
     filepath = models.CharField(max_length=1024, verbose_name='文件路径')
     file_size = models.BigIntegerField(default=0, verbose_name='文件大小(字节)')
     file_type = models.CharField(max_length=100, blank=True, verbose_name='文件类型')
+    source_type = models.CharField(max_length=20, choices=FILE_TYPE_CHOICES, default=FILE_TYPE_UPLOAD, verbose_name='文件来源')
     is_deleted = models.BooleanField(default=False, verbose_name='是否已删除')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -54,7 +70,10 @@ class UserFile(models.Model):
     def get_file_path(self):
         """获取文件的绝对路径"""
         workspace_root = getattr(settings, 'WORKSPACE_ROOT', os.path.join(settings.BASE_DIR.parent, 'workspace'))
-        user_workspace = os.path.join(workspace_root, f"user_{self.user.id}", 'upload')
+        if self.source_type == UserFile.FILE_TYPE_EXECUTION:
+            user_workspace = os.path.join(workspace_root, f"user_{self.user.id}", 'execution')
+        else:
+            user_workspace = os.path.join(workspace_root, f"user_{self.user.id}", 'upload')
         return os.path.join(user_workspace, self.filepath)
 
 
@@ -79,7 +98,7 @@ class ExecutionSpace(models.Model):
         """存储使用百分比"""
         if self.max_storage == 0:
             return 0
-        return (self.used_storage / self.max_storage) * 100
+        return round((self.used_storage / self.max_storage) * 100, 2)
 
     @property
     def storage_display(self):

@@ -60,19 +60,20 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
         
         # 构建路径
         if parent_id:
-            parent = UserDirectory.objects.get(id=parent_id, user=request.user, is_deleted=False)
+            parent = UserDirectory.objects.get(id=parent_id, user=request.user, source_type=UserDirectory.DIR_TYPE_UPLOAD, is_deleted=False)
             path = f"{parent.path}/{name}"
         else:
             path = name
         
         # 检查是否已存在未删除的目录
-        if UserDirectory.objects.filter(user=request.user, path=path, is_deleted=False).exists():
+        if UserDirectory.objects.filter(user=request.user, path=path, source_type=UserDirectory.DIR_TYPE_UPLOAD, is_deleted=False).exists():
             return Response({'error': '目录已存在'}, status=status.HTTP_400_BAD_REQUEST)
         
         # 检查是否存在已删除的同名目录，如果存在则恢复
         deleted_directory = UserDirectory.objects.filter(
             user=request.user, 
             path=path, 
+            source_type=UserDirectory.DIR_TYPE_UPLOAD,
             is_deleted=True
         ).first()
         
@@ -88,7 +89,8 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
                 user=request.user,
                 name=name,
                 parent_id=parent_id,
-                path=path
+                path=path,
+                source_type=UserDirectory.DIR_TYPE_UPLOAD
             )
         
         # 确保物理目录存在
@@ -123,17 +125,23 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def tree(self, request):
-        """获取目录树结构（包含文件）"""
-        directories = self.get_queryset().filter(parent__isnull=True)
+        """获取上传目录树结构（包含文件）"""
+        directories = UserDirectory.objects.filter(
+            user=request.user,
+            parent__isnull=True,
+            source_type=UserDirectory.DIR_TYPE_UPLOAD,
+            is_deleted=False
+        )
         data = []
         for directory in directories:
             data.append(self._build_tree(directory))
         
-        # 添加根目录的文件
+        # 添加根目录的文件（仅包含上传文件）
         root_files = UserFile.objects.filter(
             user=request.user, 
             directory__isnull=True, 
-            is_deleted=False
+            is_deleted=False,
+            source_type=UserFile.FILE_TYPE_UPLOAD
         )
         for file in root_files:
             data.append({
@@ -151,17 +159,213 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
         
         return Response(data)
 
+    @action(detail=False, methods=['get'])
+    def execution_tree(self, request):
+        """获取执行目录树结构（根据execution目录生成，包含执行结果文件）"""
+        # 先同步execution目录
+        user_workspace = self._get_user_execution_path(request.user)
+        self._sync_execution_directory(request.user, user_workspace)
+        
+        # 获取根级目录（没有父目录的目录，且source_type=execution）
+        root_directories = UserDirectory.objects.filter(
+            user=request.user,
+            parent=None,
+            source_type=UserDirectory.DIR_TYPE_EXECUTION,
+            is_deleted=False
+        ).order_by('name')
+        
+        # 获取根级文件（没有目录的执行文件）
+        root_files = UserFile.objects.filter(
+            user=request.user,
+            directory=None,
+            is_deleted=False,
+            source_type=UserFile.FILE_TYPE_EXECUTION
+        ).order_by('filename')
+        
+        # 构建执行文件树
+        data = []
+        
+        # 添加目录
+        for directory in root_directories:
+            data.append(self._build_execution_tree(directory))
+        
+        # 添加根级文件
+        for file in root_files:
+            data.append({
+                'id': f'file_{file.id}',
+                'name': file.filename,
+                'path': file.filepath,
+                'type': 'file',
+                'file_id': file.id,
+                'file_size': file.file_size,
+                'size_display': file.size_display,
+                'file_type': file.file_type,
+                'created_at': file.created_at,
+                'children': []
+            })
+        
+        return Response(data)
+    
+    def _build_execution_tree(self, directory):
+        """递归构建执行目录树（包含文件）"""
+        children = []
+        
+        # 添加子目录（只显示执行目录）
+        sub_directories = directory.children.filter(is_deleted=False, source_type=UserDirectory.DIR_TYPE_EXECUTION)
+        for child in sub_directories:
+            children.append(self._build_execution_tree(child))
+        
+        # 添加执行文件
+        files = directory.files.filter(is_deleted=False, source_type=UserFile.FILE_TYPE_EXECUTION)
+        for file in files:
+            children.append({
+                'id': f'file_{file.id}',
+                'name': file.filename,
+                'path': file.filepath,
+                'type': 'file',
+                'file_id': file.id,
+                'file_size': file.file_size,
+                'size_display': file.size_display,
+                'file_type': file.file_type,
+                'created_at': file.created_at,
+                'children': []
+            })
+        
+        return {
+            'id': f'dir_{directory.id}',
+            'name': directory.name,
+            'path': directory.path,
+            'type': 'directory',
+            'children': children
+        }
+
+    def _sync_execution_directory(self, user, user_workspace):
+        """同步execution目录文件和目录到数据库"""
+        if not os.path.exists(user_workspace):
+            return
+        
+        # 存储已创建的目录，避免重复创建
+        created_dirs = {}
+        
+        import logging
+        logger = logging.getLogger(__name__)
+            
+        for root, dirs, files in os.walk(user_workspace):
+            relative_root = os.path.relpath(root, user_workspace)
+            if relative_root == '.':
+                relative_root = ''
+            
+            # 同步当前目录（如果不是根目录）
+            if relative_root:
+                # 标准化路径分隔符为 /
+                normalized_path = relative_root.replace(os.sep, '/')
+                if normalized_path not in created_dirs:
+                    # 获取或创建当前目录及其所有父目录
+                    dir_obj = self._ensure_execution_directory_path(user, relative_root, created_dirs)
+                    logger.info(f"同步目录: {normalized_path}, dir_obj={dir_obj.id if dir_obj else None}, created_dirs keys={list(created_dirs.keys())}")
+            
+            # 同步文件
+            for filename in files:
+                filepath = os.path.join(relative_root, filename) if relative_root else filename
+                # 标准化路径分隔符为 /
+                filepath = filepath.replace(os.sep, '/')
+                full_path = os.path.join(root, filename)
+                
+                # 检查数据库中是否已存在
+                if not UserFile.objects.filter(user=user, filepath=filepath, source_type=UserFile.FILE_TYPE_EXECUTION).exists():
+                    file_size = os.path.getsize(full_path)
+                    
+                    # 获取文件所在的目录
+                    directory_obj = None
+                    if relative_root:
+                        # 标准化路径分隔符
+                        lookup_path = relative_root.replace(os.sep, '/')
+                        directory_obj = created_dirs.get(lookup_path)
+                        logger.info(f"文件 {filename}: lookup_path={lookup_path}, found dir={directory_obj.id if directory_obj else None}")
+                    
+                    UserFile.objects.create(
+                        user=user,
+                        directory=directory_obj,
+                        filename=filename,
+                        filepath=filepath,
+                        file_size=file_size,
+                        file_type='',
+                        source_type=UserFile.FILE_TYPE_EXECUTION
+                    )
+    
+    def _ensure_execution_directory_path(self, user, path, created_dirs):
+        """确保目录路径存在，递归创建所有父目录"""
+        # 标准化路径分隔符为 /
+        path = path.replace(os.sep, '/')
+        
+        if not path or path in created_dirs:
+            return created_dirs.get(path)
+        
+        # 分割路径
+        parts = path.split('/')
+        parent_path = None
+        parent_obj = None
+        
+        # 递归创建父目录
+        for i in range(len(parts)):
+            current_path = '/'.join(parts[:i+1])
+            
+            if current_path in created_dirs:
+                parent_obj = created_dirs[current_path]
+                parent_path = current_path
+                continue
+            
+            # 获取或创建当前目录（只查找未删除的，且source_type=execution）
+            dir_name = parts[i]
+            dir_obj, created = UserDirectory.objects.get_or_create(
+                user=user,
+                path=current_path,
+                source_type=UserDirectory.DIR_TYPE_EXECUTION,
+                is_deleted=False,
+                defaults={
+                    'name': dir_name,
+                    'parent': parent_obj
+                }
+            )
+            
+            created_dirs[current_path] = dir_obj
+            parent_obj = dir_obj
+            parent_path = current_path
+        
+        return created_dirs.get(path)
+
+    def _get_user_data_path(self, user):
+        """获取用户数据目录路径"""
+        workspace_root = getattr(settings, 'WORKSPACE_ROOT', os.path.join(settings.BASE_DIR.parent, 'workspace'))
+        user_workspace = os.path.join(workspace_root, f"user_{user.id}")
+        os.makedirs(user_workspace, exist_ok=True)
+        return user_workspace
+    
+    def _get_user_upload_path(self, user):
+        """获取用户上传目录路径"""
+        user_workspace = self._get_user_data_path(user)
+        upload_path = os.path.join(user_workspace, 'upload')
+        os.makedirs(upload_path, exist_ok=True)
+        return upload_path
+    
+    def _get_user_execution_path(self, user):
+        """获取用户执行目录路径"""
+        user_workspace = self._get_user_data_path(user)
+        execution_path = os.path.join(user_workspace, 'execution')
+        os.makedirs(execution_path, exist_ok=True)
+        return execution_path
+
     def _build_tree(self, directory):
         """递归构建目录树（包含文件）"""
         children = []
         
-        # 添加子目录
-        sub_directories = directory.children.filter(is_deleted=False)
+        # 添加子目录（只显示上传目录）
+        sub_directories = directory.children.filter(is_deleted=False, source_type=UserDirectory.DIR_TYPE_UPLOAD)
         for child in sub_directories:
             children.append(self._build_tree(child))
         
-        # 添加文件
-        files = directory.files.filter(is_deleted=False)
+        # 添加文件（仅包含上传文件）
+        files = directory.files.filter(is_deleted=False, source_type=UserFile.FILE_TYPE_UPLOAD)
         for file in files:
             children.append({
                 'id': f'file_{file.id}',
@@ -209,6 +413,13 @@ class UserFileViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = UserFile.objects.filter(user=self.request.user, is_deleted=False)
         directory_id = self.request.query_params.get('directory_id')
+        source_type = self.request.query_params.get('source_type', UserFile.FILE_TYPE_UPLOAD)
+        
+        # 在preview、download等detail操作中，不过滤source_type，允许访问所有文件
+        action_name = self.action if hasattr(self, 'action') else None
+        if action_name not in ['preview', 'download', 'soft_delete']:
+            queryset = queryset.filter(source_type=source_type)
+        
         if directory_id:
             if directory_id == 'root':
                 queryset = queryset.filter(directory__isnull=True)
@@ -257,7 +468,8 @@ class UserFileViewSet(viewsets.ModelViewSet):
             filename=uploaded_file.name,
             filepath=relative_path,
             file_size=file_size,
-            file_type=file_type
+            file_type=file_type,
+            source_type=UserFile.FILE_TYPE_UPLOAD
         )
         
         # 更新执行空间使用量
@@ -286,8 +498,7 @@ class UserFileViewSet(viewsets.ModelViewSet):
     def preview(self, request, pk=None):
         """预览文件内容"""
         user_file = self.get_object()
-        user_data_path = self._get_user_upload_path(request.user)
-        full_path = os.path.join(user_data_path, user_file.filepath)
+        full_path = user_file.get_file_path()
         
         if not os.path.exists(full_path):
             return Response({'error': '文件不存在'}, status=status.HTTP_404_NOT_FOUND)
@@ -366,14 +577,25 @@ class UserFileViewSet(viewsets.ModelViewSet):
         user_file.save()
         return Response({'message': '文件已删除'}, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=['get'])
+    def execution_files(self, request):
+        """获取执行目录文件列表"""
+        queryset = UserFile.objects.filter(
+            user=request.user, 
+            is_deleted=False,
+            source_type=UserFile.FILE_TYPE_EXECUTION
+        )
+        serializer = UserFileSerializer(queryset, many=True)
+        return Response(serializer.data)
+
     @action(detail=False, methods=['post'])
     def sync(self, request):
-        """同步文件系统到数据库"""
-        user_data_path = self._get_user_data_path(request.user)
+        """同步执行目录文件到数据库"""
+        user_workspace = self._get_user_execution_path(request.user)
         
         synced_count = 0
-        for root, dirs, files in os.walk(user_data_path):
-            relative_root = os.path.relpath(root, user_data_path)
+        for root, dirs, files in os.walk(user_workspace):
+            relative_root = os.path.relpath(root, user_workspace)
             if relative_root == '.':
                 relative_root = ''
             
@@ -382,24 +604,27 @@ class UserFileViewSet(viewsets.ModelViewSet):
                 full_path = os.path.join(root, filename)
                 
                 # 检查数据库中是否已存在
-                if not UserFile.objects.filter(user=request.user, filepath=filepath).exists():
+                if not UserFile.objects.filter(user=request.user, filepath=filepath, source_type=UserFile.FILE_TYPE_EXECUTION).exists():
                     file_size = os.path.getsize(full_path)
                     UserFile.objects.create(
                         user=request.user,
                         filename=filename,
                         filepath=filepath,
                         file_size=file_size,
-                        file_type=''
+                        file_type='',
+                        source_type=UserFile.FILE_TYPE_EXECUTION
                     )
                     synced_count += 1
         
-        # 重新计算存储使用量
-        total_size = UserFile.objects.filter(user=request.user, is_deleted=False).aggregate(
-            total=Sum('file_size')
-        )['total'] or 0
+        # 重新计算执行目录的存储使用量
+        execution_files_size = UserFile.objects.filter(
+            user=request.user, 
+            is_deleted=False,
+            source_type=UserFile.FILE_TYPE_EXECUTION
+        ).aggregate(total=Sum('file_size'))['total'] or 0
         
         execution_space, _ = ExecutionSpace.objects.get_or_create(user=request.user)
-        execution_space.used_storage = total_size
+        execution_space.used_storage = execution_files_size
         execution_space.save()
         
         return Response({
@@ -420,6 +645,13 @@ class UserFileViewSet(viewsets.ModelViewSet):
         upload_path = os.path.join(user_workspace, 'upload')
         os.makedirs(upload_path, exist_ok=True)
         return upload_path
+    
+    def _get_user_execution_path(self, user):
+        """获取用户执行目录路径"""
+        user_workspace = self._get_user_data_path(user)
+        execution_path = os.path.join(user_workspace, 'execution')
+        os.makedirs(execution_path, exist_ok=True)
+        return execution_path
 
     def _update_storage_usage(self, user, size_delta):
         """更新存储使用量"""
