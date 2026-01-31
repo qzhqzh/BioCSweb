@@ -94,6 +94,10 @@ def send_message(request):
         timeout = api_config.timeout if api_config else settings.BIOCS_AI_API_TIMEOUT
         headers = api_config.headers if api_config else {'Content-Type': 'application/json'}
         
+        # 确保 API URL 末尾有斜杠
+        if not api_url.endswith('/'):
+            api_url += '/'
+        
         # 调用 BioCS AI API
         payload = {
             'question': question,
