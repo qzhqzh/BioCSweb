@@ -435,8 +435,18 @@ class UserFileViewSet(viewsets.ModelViewSet):
         
         uploaded_file = serializer.validated_data['file']
         directory_id = serializer.validated_data.get('directory_id')
+        directory_uuid = serializer.validated_data.get('directory')  # 支持 UUID 格式
         custom_filepath = serializer.validated_data.get('filepath', '')
         subdirectory = serializer.validated_data.get('subdirectory', '')
+        
+        # 优先使用 directory UUID，其次使用 directory_id
+        if directory_uuid and not directory_id:
+            # 如果传入的是 UUID 字符串，尝试查找对应的目录
+            try:
+                directory = UserDirectory.objects.get(id=directory_uuid, user=request.user, is_deleted=False)
+                directory_id = directory.id
+            except (UserDirectory.DoesNotExist, ValueError):
+                pass
         
         # 获取用户数据目录
         user_data_path = self._get_user_upload_path(request.user)

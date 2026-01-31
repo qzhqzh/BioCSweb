@@ -36,6 +36,7 @@ class UserFileSerializer(serializers.ModelSerializer):
 class FileUploadSerializer(serializers.Serializer):
     file = serializers.FileField()
     directory_id = serializers.IntegerField(required=False, allow_null=True)
+    directory = serializers.CharField(required=False, allow_null=True, allow_blank=True)  # 支持 UUID
     filepath = serializers.CharField(required=False, allow_blank=True)
     subdirectory = serializers.CharField(required=False, allow_blank=True)
 

@@ -70,7 +70,7 @@ export const dataManagementApi = {
     return api.get('/data/directories/execution_tree/')
   },
 
-  async createDirectory(name: string, parentId?: number): Promise<AxiosResponse<UserDirectory>> {
+  async createDirectory(name: string, parentId?: number | string): Promise<AxiosResponse<UserDirectory>> {
     return api.post('/data/directories/create_directory/', {
       name,
       parent_id: parentId
@@ -82,7 +82,7 @@ export const dataManagementApi = {
   },
 
   // 文件管理
-  async getFiles(directoryId?: number | 'root'): Promise<AxiosResponse<UserFile[]>> {
+  async getFiles(directoryId?: number | string | 'root'): Promise<AxiosResponse<UserFile[]>> {
     const params = directoryId ? { directory_id: directoryId } : {}
     return api.get('/data/files/', { params })
   },
@@ -95,12 +95,38 @@ export const dataManagementApi = {
     return api.get('/data/files/execution_files/')
   },
 
-  async uploadFile(file: File, directoryId?: number, filepath?: string, subdirectory?: string): Promise<AxiosResponse<UserFile>> {
+  async uploadFile(
+    file: File,
+    directoryId?: number | string,
+    filepath?: string,
+    subdirectory?: string,
+    field: 'auto' | 'directory_id' | 'directory' = 'auto'
+  ): Promise<AxiosResponse<UserFile>> {
     const formData = new FormData()
     formData.append('file', file)
-    if (directoryId) {
-      formData.append('directory_id', directoryId.toString())
+    if (directoryId !== undefined && directoryId !== null && directoryId !== '') {
+      const dirString = directoryId.toString()
+      const isNumeric = /^\d+$/.test(dirString)
+      if (field === 'directory_id') {
+        formData.append('directory_id', dirString)
+      } else if (field === 'directory') {
+        formData.append('directory', dirString)
+      } else {
+        if (isNumeric) {
+          formData.append('directory_id', dirString)
+        } else {
+          // 兼容后端使用 UUID 的目录字段
+          formData.append('directory', dirString)
+        }
+      }
     }
+    console.debug('[upload] payload', {
+      directoryId,
+      hasDirectoryId: directoryId !== undefined && directoryId !== null && directoryId !== '',
+      directoryField: directoryId
+        ? (field === 'auto' ? (/^\d+$/.test(directoryId.toString()) ? 'directory_id' : 'directory') : field)
+        : 'none'
+    })
     if (filepath) {
       formData.append('filepath', filepath)
     }

@@ -21,6 +21,7 @@ export function useDataManagement() {
   // 上传目录的选中状态
   const currentDirectory = ref<DirectoryTree | null>(null)
   const currentFile = ref<UserFile | null>(null)
+  const selectedUploadDirectoryId = ref<string | number | null>(null)
   
   // 执行目录的选中状态
   const executionCurrentDirectory = ref<DirectoryTree | null>(null)
@@ -94,7 +95,7 @@ export function useDataManagement() {
     flatDirectories.value = result
   }
 
-  const loadFiles = async (directoryId?: number | 'root') => {
+  const loadFiles = async (directoryId?: number | string | 'root') => {
     loading.value = true
     try {
       const response = await dataManagementApi.getFiles(directoryId)
@@ -165,6 +166,44 @@ export function useDataManagement() {
     }
   }
 
+  const normalizeDirectoryId = (id: unknown): string | number | null => {
+    if (typeof id === 'number') return id
+    if (typeof id === 'string') {
+      if (id.startsWith('dir_')) {
+        const parsed = parseInt(id.substring(4), 10)
+        return Number.isNaN(parsed) ? null : parsed
+      }
+      return id
+    }
+    return null
+  }
+
+  const extractDirectoryId = (node: any): string | number | null => {
+    if (!node) return null
+    const candidates = [
+      node.directory_id,
+      node.dir_id,
+      node.pk,
+      node.real_id,
+      node.numeric_id,
+      node.id
+    ]
+    for (const candidate of candidates) {
+      const normalized = normalizeDirectoryId(candidate)
+      if (normalized !== null && normalized !== undefined && normalized !== '') {
+        return normalized
+      }
+    }
+    return null
+  }
+
+  const getCurrentDirectoryId = (): string | number | undefined => {
+    if (!currentDirectory.value) return undefined
+    const cached = (currentDirectory.value as any).__resolvedId
+    if (cached !== undefined && cached !== null && cached !== '') return cached
+    return extractDirectoryId(currentDirectory.value) || undefined
+  }
+
   const loadConversations = async () => {
     try {
       await chatStore.fetchConversations()
@@ -182,6 +221,7 @@ export function useDataManagement() {
       loadDirectoryTree()
       currentDirectory.value = null
       currentFile.value = null
+      selectedUploadDirectoryId.value = null
       files.value = []
     } else if (tab === 'result') {
       // 执行标签页：加载执行目录树
@@ -240,6 +280,7 @@ export function useDataManagement() {
         // 上传目录
         currentDirectory.value = data as DirectoryTree
         currentFile.value = null
+        selectedUploadDirectoryId.value = extractDirectoryId(data)
       }
       
       filePreview.value = null
@@ -261,9 +302,16 @@ export function useDataManagement() {
       } else {
         // 上传目录：使用普通的 API
         if (dirId) {
+          ;(currentDirectory.value as any).__resolvedId = dirId
           await loadFiles(dirId)
         }
       }
+
+      console.debug('[directory] selected', {
+        rawId: (data as any)?.id,
+        extractedId: extractDirectoryId(data),
+        keys: Object.keys(data || {})
+      })
     }
   }
 
@@ -325,6 +373,7 @@ export function useDataManagement() {
       // 上传目录：清除上传目录的选中状态
       currentDirectory.value = null
       currentFile.value = null
+      selectedUploadDirectoryId.value = null
       if (treeRef.value) {
         treeRef.value.setCurrentKey(null)
       }
@@ -342,7 +391,7 @@ export function useDataManagement() {
     }
     // 如果选中了目录，使用该目录作为父目录
     else if (currentDirectory.value) {
-      parentId = currentDirectory.value.id
+      parentId = selectedUploadDirectoryId.value || getCurrentDirectoryId() || null
     }
     // 否则父目录为空（根目录）
     
@@ -385,9 +434,9 @@ export function useDataManagement() {
     }
     // 如果选中了目录，使用该目录
     else if (currentDirectory.value) {
-      directoryId = currentDirectory.value.id
+      directoryId = selectedUploadDirectoryId.value || getCurrentDirectoryId() || null
     }
-    // 否则为根目录
+    // 否则为根目录（不传 directory_id）
     
     fileForm.value = {
       name: '',
@@ -409,7 +458,15 @@ export function useDataManagement() {
       const blob = new Blob([fileForm.value.content], { type: 'text/plain' })
       const file = new File([blob], fileForm.value.name, { type: 'text/plain' })
       
-      await dataManagementApi.uploadFile(file, fileForm.value.directoryId || undefined)
+      // UUID 格式 (包含连字符) 使用 directory 字段，纯数字使用 directory_id 字段
+      const dirId = fileForm.value.directoryId
+      if (dirId && typeof dirId === 'string' && dirId.includes('-')) {
+        // UUID 格式
+        await dataManagementApi.uploadFile(file, dirId, undefined, undefined, 'directory')
+      } else {
+        // 纯数字或空值，使用默认逻辑
+        await dataManagementApi.uploadFile(file, dirId || undefined)
+      }
       ElMessage.success('文件创建成功')
       createFileVisible.value = false
       await loadFiles(fileForm.value.directoryId || 'root')
@@ -454,7 +511,7 @@ export function useDataManagement() {
     if (!files || files.length === 0) return
 
     // 确定上传目录
-    let directoryId: number | undefined = undefined
+    let directoryId: string | number | undefined = undefined
     
     // 如果选中了文件，使用文件的父目录
     if (currentFile.value) {
@@ -462,13 +519,29 @@ export function useDataManagement() {
     }
     // 如果选中了目录，使用该目录
     else if (currentDirectory.value) {
-      directoryId = currentDirectory.value.id
+      directoryId = selectedUploadDirectoryId.value || getCurrentDirectoryId()
+    } else if (selectedUploadDirectoryId.value) {
+      directoryId = selectedUploadDirectoryId.value
     }
-    // 否则上传到根目录
+    // 否则上传到根目录（不传 directory_id）
+
+    console.debug('[upload] start', {
+      directoryId,
+      selectedUploadDirectoryId: selectedUploadDirectoryId.value,
+      currentDirectory: currentDirectory.value?.id,
+      currentFile: currentFile.value?.id
+    })
 
     for (let i = 0; i < files.length; i++) {
       try {
-        await dataManagementApi.uploadFile(files[i], directoryId)
+        // UUID 格式 (包含连字符) 使用 directory 字段，纯数字使用 directory_id 字段
+        if (directoryId && typeof directoryId === 'string' && directoryId.includes('-')) {
+          // UUID 格式
+          await dataManagementApi.uploadFile(files[i], directoryId, undefined, undefined, 'directory')
+        } else {
+          // 纯数字或空值，使用默认逻辑
+          await dataManagementApi.uploadFile(files[i], directoryId)
+        }
         ElMessage.success(`${files[i].name} 上传成功`)
       } catch (error) {
         ElMessage.error(`${files[i].name} 上传失败`)
@@ -482,7 +555,9 @@ export function useDataManagement() {
     // 刷新文件树、文件列表和存储空间
     await loadDirectoryTree()
     // 根据当前选中状态刷新对应的文件列表
-    if (currentDirectory.value) {
+    if (selectedUploadDirectoryId.value) {
+      await loadFiles(selectedUploadDirectoryId.value)
+    } else if (currentDirectory.value) {
       await loadFiles(currentDirectory.value.id)
     } else {
       await loadFiles('root')
