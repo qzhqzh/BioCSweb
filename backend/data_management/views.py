@@ -154,7 +154,8 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
                 'size_display': file.size_display,
                 'file_type': file.file_type,
                 'created_at': file.created_at,
-                'children': []  # 文件没有子节点
+                'children': [],  # 文件节点必须是叶子节点，不能有任何子节点
+                'isLeaf': True  # 显式标记为叶子节点
             })
         
         return Response(data)
@@ -359,12 +360,12 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
         """递归构建目录树（包含文件）"""
         children = []
         
-        # 添加子目录（只显示上传目录）
+        # 添加子目录（只显示上传目录，且必须parent指向当前目录）
         sub_directories = directory.children.filter(is_deleted=False, source_type=UserDirectory.DIR_TYPE_UPLOAD)
         for child in sub_directories:
             children.append(self._build_tree(child))
         
-        # 添加文件（仅包含上传文件）
+        # 添加文件（仅包含当前目录下的上传文件）
         files = directory.files.filter(is_deleted=False, source_type=UserFile.FILE_TYPE_UPLOAD)
         for file in files:
             children.append({
@@ -377,7 +378,8 @@ class UserDirectoryViewSet(viewsets.ModelViewSet):
                 'size_display': file.size_display,
                 'file_type': file.file_type,
                 'created_at': file.created_at,
-                'children': []  # 文件没有子节点
+                'children': [],  # 文件节点必须是叶子节点，不能有任何子节点
+                'isLeaf': True  # 显式标记为叶子节点
             })
         
         return {
@@ -517,6 +519,119 @@ class UserFileViewSet(viewsets.ModelViewSet):
         response['Content-Type'] = user_file.file_type or 'application/octet-stream'
         response['Content-Disposition'] = f'inline; filename="{user_file.filename}"'
         return response
+
+    @action(detail=True, methods=['post'])
+    def move(self, request, pk=None):
+        """移动文件到指定目录"""
+        from django.db import transaction
+        import logging
+        
+        logger = logging.getLogger(__name__)
+        
+        user_file = self.get_object()
+        target_directory_id = request.data.get('target_directory')
+        
+        logger.info(f'[move] start - fileId: {user_file.id}, targetDirId: {target_directory_id}')
+        
+        try:
+            old_directory = user_file.directory
+            old_filepath = user_file.filepath
+            
+            # 获取物理文件路径
+            user_data_path = self._get_user_upload_path(request.user)
+            old_full_path = os.path.join(user_data_path, old_filepath)
+            
+            # 处理目标目录
+            if target_directory_id:
+                # 查找目标目录
+                target_dir = UserDirectory.objects.get(
+                    id=target_directory_id,
+                    user=request.user,
+                    is_deleted=False
+                )
+                # 构建新的相对路径
+                new_relative_path = os.path.join(target_dir.path, user_file.filename)
+                logger.info(f'[move] found target dir: {target_dir.id}, new path: {new_relative_path}')
+            else:
+                # 移动到根目录
+                new_relative_path = user_file.filename
+                logger.info(f'[move] moving to root, new path: {new_relative_path}')
+            
+            # 检查目标路径是否已存在同名文件
+            existing = UserFile.objects.filter(
+                user=request.user,
+                filepath=new_relative_path,
+                is_deleted=False
+            ).exclude(id=user_file.id).exists()
+            
+            if existing:
+                logger.warning(f'[move] target path already exists: {new_relative_path}')
+                return Response(
+                    {'error': '目标位置已存在同名文件'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # 使用事务确保数据库和文件系统一致
+            with transaction.atomic():
+                # 更新数据库中的文件路径
+                user_file.filepath = new_relative_path
+                user_file.directory_id = target_directory_id
+                user_file.save()
+                logger.info(f'[move] database updated - id: {user_file.id}, filepath: {new_relative_path}')
+                
+                # 移动物理文件
+                new_full_path = os.path.join(user_data_path, new_relative_path)
+                
+                # 确保目标目录存在
+                target_dir_path = os.path.dirname(new_full_path)
+                if target_dir_path:
+                    os.makedirs(target_dir_path, exist_ok=True)
+                
+                # 移动文件（如果物理文件存在）
+                if os.path.exists(old_full_path):
+                    import shutil
+                    # 如果目标文件已存在，先删除（理论上不会发生，因为上面已检查）
+                    if os.path.exists(new_full_path):
+                        os.remove(new_full_path)
+                    shutil.move(old_full_path, new_full_path)
+                    logger.info(f'[move] file moved - from: {old_full_path} to: {new_full_path}')
+                    
+                    # 清理旧的空目录
+                    old_dir_path = os.path.dirname(old_full_path)
+                    try:
+                        if old_dir_path and old_dir_path != user_data_path:
+                            # 只删除空目录
+                            os.rmdir(old_dir_path)
+                            logger.info(f'[move] cleaned up empty dir: {old_dir_path}')
+                    except OSError as e:
+                        # 目录非空或其他错误，忽略
+                        logger.debug(f'[move] could not remove old dir: {e}')
+                else:
+                    logger.warning(f'[move] physical file not found: {old_full_path}')
+            
+            # 刷新对象以确保返回最新数据
+            user_file.refresh_from_db()
+            logger.info(f'[move] success - file: {user_file.filename}, newDir: {user_file.directory_id}')
+            
+            return Response({
+                'message': '文件移动成功',
+                'file': UserFileSerializer(user_file).data
+            })
+            
+        except UserDirectory.DoesNotExist:
+            logger.error(f'[move] target directory not found: {target_directory_id}')
+            return Response({'error': '目标目录不存在'}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            logger.error(f'[move] error: {str(e)}', exc_info=True)
+            # 如果出错，尝试回滚数据库更改
+            try:
+                user_file.directory = old_directory
+                user_file.filepath = old_filepath
+                user_file.save()
+                logger.info(f'[move] rolled back changes for file: {user_file.id}')
+            except:
+                pass
+            return Response({'error': f'文件移动失败: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['get'])
     def preview(self, request, pk=None):

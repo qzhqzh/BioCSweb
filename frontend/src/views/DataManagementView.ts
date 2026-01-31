@@ -73,11 +73,34 @@ export function useDataManagement() {
     }
   }
 
+  // 在树中查找文件的父目录
+  const findFileParentDirectory = (fileId: string, nodes: DirectoryTree[]): DirectoryTree | null => {
+    for (const node of nodes) {
+      // 检查当前节点的子节点中是否有要找的文件
+      if (node.children && node.children.length > 0) {
+        for (const child of node.children) {
+          if (child.type === 'file' && child.file_id === fileId) {
+            // 找到了，当前节点就是父目录
+            return node
+          }
+        }
+        // 递归查找
+        const found = findFileParentDirectory(fileId, node.children)
+        if (found) {
+          return found
+        }
+      }
+    }
+    return null
+  }
+
   const addIsLeafProperty = (nodes: any[]): any[] => {
     return nodes.map(node => ({
       ...node,
+      // 文件节点必须是叶子节点，不能有子节点
       isLeaf: node.type === 'file',
-      children: node.children ? addIsLeafProperty(node.children) : []
+      // 如果是文件，强制设置 children 为空数组；如果是目录，递归处理
+      children: node.type === 'file' ? [] : (node.children ? addIsLeafProperty(node.children) : [])
     }))
   }
 
@@ -265,7 +288,15 @@ export function useDataManagement() {
       } else {
         // 上传目录
         currentFile.value = fileObj
-        currentDirectory.value = null
+        // 当选择文件时，需要找出其所在的目录，然后记录到 currentDirectory
+        // 这样上传新文件时可以上传到同一目录
+        const parentDir = findFileParentDirectory(data.file_id, directoryTree.value)
+        currentDirectory.value = parentDir || null
+        console.debug('[node-click] selected file', {
+          fileId: data.file_id,
+          parentDirId: parentDir?.id,
+          parentDirName: parentDir?.name
+        })
       }
       
       // 加载文件预览
@@ -513,13 +544,10 @@ export function useDataManagement() {
     // 确定上传目录
     let directoryId: string | number | undefined = undefined
     
-    // 如果选中了文件，使用文件的父目录
-    if (currentFile.value) {
-      directoryId = currentFile.value.directory || undefined
-    }
-    // 如果选中了目录，使用该目录
-    else if (currentDirectory.value) {
-      directoryId = selectedUploadDirectoryId.value || getCurrentDirectoryId()
+    // 优先级：currentDirectory > selectedUploadDirectoryId
+    // currentDirectory 在点击文件或目录时设置
+    if (currentDirectory.value) {
+      directoryId = currentDirectory.value.id
     } else if (selectedUploadDirectoryId.value) {
       directoryId = selectedUploadDirectoryId.value
     }
@@ -527,9 +555,9 @@ export function useDataManagement() {
 
     console.debug('[upload] start', {
       directoryId,
-      selectedUploadDirectoryId: selectedUploadDirectoryId.value,
-      currentDirectory: currentDirectory.value?.id,
-      currentFile: currentFile.value?.id
+      currentDirectory: currentDirectory.value?.name,
+      currentDirectoryId: currentDirectory.value?.id,
+      selectedUploadDirectoryId: selectedUploadDirectoryId.value
     })
 
     for (let i = 0; i < files.length; i++) {

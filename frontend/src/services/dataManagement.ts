@@ -144,6 +144,12 @@ export const dataManagementApi = {
     return api.delete(`/data/files/${id}/soft_delete/`)
   },
 
+  async moveFile(fileId: string, targetDirectoryId: string | null): Promise<AxiosResponse<UserFile>> {
+    return api.post(`/data/files/${fileId}/move/`, {
+      target_directory: targetDirectoryId
+    })
+  },
+
   async previewFile(id: number): Promise<AxiosResponse<any>> {
     return api.get(`/data/files/${id}/preview/`)
   },
