@@ -4,6 +4,7 @@ import string
 from django.core.mail import send_mail
 from django.conf import settings
 from django.template.loader import render_to_string
+from django.utils import timezone
 
 
 def generate_random_password(length=12):
@@ -86,12 +87,13 @@ BioCS 团队
 def send_password_change_notification(user):
     """发送密码修改通知邮件"""
     subject = 'BioCS - 密码修改通知'
+    change_time = timezone.now().strftime('%Y-%m-%d %H:%M:%S')
     message = f"""
 亲爱的 {user.username}，
 
 您的账号密码已被修改。
 
-修改时间: {user.updated_at.strftime('%Y-%m-%d %H:%M:%S')}
+修改时间: {change_time}
 
 如果这不是您的操作，请立即联系我们。
 
