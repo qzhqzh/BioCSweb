@@ -264,6 +264,7 @@
 
 					<div style="position: relative;">
 						<el-input
+							ref="inputRef"
 							v-model="Data.inputMessage.value"
 							type="textarea"
 							:rows="3"

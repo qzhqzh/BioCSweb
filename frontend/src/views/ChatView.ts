@@ -22,6 +22,9 @@ export function useChatViewSetup() {
 
   // @ 提及相关状态
   const allFiles = ref<UserFile[]>([])
+  const allFilesLoaded = ref(false)
+  const loadingFiles = ref(false)
+  const lastFilesFetchAt = ref(0)
   const mentionDropdownVisible = ref(false)
   const mentionDropdownPosition = ref({ top: 0, left: 0 })
   const matchedFiles = ref<UserFile[]>([])
@@ -39,8 +42,24 @@ export function useChatViewSetup() {
     chatStore.clearCurrentConversation()
     await chatStore.fetchConversations()
     // 加载所有用户文件
-    allFiles.value = await getAllUserFiles()
+    await ensureFilesLoaded(true)
   })
+
+  const ensureFilesLoaded = async (force = false) => {
+    if (loadingFiles.value) return
+    if (!force && allFiles.value.length > 0) {
+      allFilesLoaded.value = true
+      return
+    }
+    const now = Date.now()
+    if (!force && now - lastFilesFetchAt.value < 5000) return
+
+    loadingFiles.value = true
+    lastFilesFetchAt.value = now
+    allFiles.value = await getAllUserFiles()
+    allFilesLoaded.value = true
+    loadingFiles.value = false
+  }
 
   const handleNewConversation = async () => {
     // 清除当前对话，显示空状态
@@ -57,6 +76,10 @@ export function useChatViewSetup() {
   }
 
   const handleSelectConversation = async (id: number) => {
+    // 切换对话时清空输入框与附件
+    inputMessage.value = ''
+    attachments.value = []
+    mentionDropdownVisible.value = false
     await chatStore.fetchConversation(id)
     await nextTick()
     scrollToBottom()
@@ -75,8 +98,9 @@ export function useChatViewSetup() {
     }
   }
 
-  const handleInputChange = (event?: Event) => {
-    const textarea = event?.target as HTMLTextAreaElement || (inputRef.value?.$refs.textarea as HTMLTextAreaElement)
+  const handleInputChange = async (event?: Event | string) => {
+    const textarea = (inputRef.value?.$refs.textarea as HTMLTextAreaElement)
+      || (event && typeof event !== 'string' ? (event.target as HTMLTextAreaElement) : undefined)
     if (!textarea) return
 
     const cursorPosition = textarea?.selectionStart || inputMessage.value.length
@@ -84,6 +108,9 @@ export function useChatViewSetup() {
     const mention = detectMentionAtCursor(inputMessage.value, cursorPosition)
 
     if (mention.isActive) {
+      if (!allFilesLoaded.value || allFiles.value.length === 0) {
+        await ensureFilesLoaded()
+      }
       // 显示提及下拉菜单（即使 prefix 为空，也显示最接近的5个文件）
       matchedFiles.value = getMatchedFiles(allFiles.value, mention.prefix)
       mentionStartPos.value = mention.startPosition
